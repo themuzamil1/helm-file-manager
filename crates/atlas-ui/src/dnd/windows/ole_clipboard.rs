@@ -73,6 +73,9 @@ pub(crate) struct TabTransfer {
     pub view_filters: ViewFilters,
     #[serde(default)]
     pub search: Option<SearchTransfer>,
+    /// File to select once the new window has listed `tab`'s directory.
+    #[serde(default)]
+    pub reveal: Option<PathBuf>,
 }
 
 impl TabTransfer {
@@ -261,6 +264,7 @@ fn tab_snapshot(
             query: state.search.query.clone(),
             recursive: state.search.recursive,
         }),
+        reveal: None,
     }
 }
 
@@ -272,9 +276,11 @@ pub fn publish_tab_transfer(
     miller_offsets: &[[f32; 2]],
     keep_navigation: bool,
     view_filters: ViewFilters,
+    reveal: Option<PathBuf>,
 ) -> Result<(), String> {
     let mut snapshot = tab_snapshot(token, tab, runtime, scroll_offset, miller_offsets);
     snapshot.view_filters = view_filters;
+    snapshot.reveal = reveal;
     if !keep_navigation {
         snapshot.selected_paths.clear();
         snapshot.cursor_path = None;

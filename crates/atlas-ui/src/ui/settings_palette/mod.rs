@@ -1531,7 +1531,7 @@ pub(crate) static SETTINGS: LazyLock<Vec<SettingDef>> = LazyLock::new(|| {
             desc: None,
             keywords: "about acerca version versión atlas",
             control: Control::Info {
-                value: |_| format!("Atlas {}", atlas_core::update::APP_VERSION).into(),
+                value: |_| format!("Helm (modified Atlas {})", atlas_core::update::APP_VERSION).into(),
             },
         },
         SettingDef {

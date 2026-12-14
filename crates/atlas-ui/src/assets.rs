@@ -62,7 +62,7 @@ fn app_icon(path: &str) -> Option<&'static [u8]> {
         VAULT_FOLDER_ART => Some(include_bytes!(
             "../assets/illustrations/vault-folder-lock.png"
         )),
-        "icons/atlas-logo.png" => Some(include_bytes!("../assets/icons/atlas-logo.png")),
+        "icons/atlas-logo.png" => Some(include_bytes!("../assets/icons/helm-logo.png")),
         "icons/atlas-app-icon.png" => Some(include_bytes!("../assets/icons/atlas-app-icon.png")),
         _ => None,
     }

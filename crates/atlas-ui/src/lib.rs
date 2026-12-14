@@ -581,7 +581,7 @@ fn open_atlas_window(
             phase_ms = window_started.elapsed().as_millis(),
             "startup: window callback"
         );
-        window.set_window_title("Atlas");
+        window.set_window_title("Helm");
         let initial_paths = initial_paths.clone();
         let view = cx.new(|cx| {
             if let Some(preloaded) = preloaded {

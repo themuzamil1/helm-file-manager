@@ -13,6 +13,13 @@ fn main() {
         println!("cargo:rustc-link-arg-bins=/STACK:16777216");
         // Embed only the PDB's file name, not the build machine's path.
         println!("cargo:rustc-link-arg-bins=/PDBALTPATH:%_PDB%");
+        // Icon and product name, compiled from helm.rc by the build script.
+        let root = std::env::var("CARGO_MANIFEST_DIR").unwrap_or_default();
+        let resource = std::path::Path::new(&root).join("packaging/icons/helm.res");
+        println!("cargo:rerun-if-changed={}", resource.display());
+        if resource.exists() {
+            println!("cargo:rustc-link-arg-bin=atlas={}", resource.display());
+        }
     }
     let arch = std::env::var("CARGO_CFG_TARGET_ARCH").unwrap_or_default();
     let dll = match arch.as_str() {

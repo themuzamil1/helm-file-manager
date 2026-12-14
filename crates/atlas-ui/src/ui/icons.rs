@@ -447,15 +447,13 @@ fn atlas_logo_image(dark: bool) -> std::sync::Arc<gpui::RenderImage> {
     use std::sync::{Arc, LazyLock};
     fn decode(dark: bool) -> Arc<gpui::RenderImage> {
         let mut pixels =
-            image::load_from_memory(include_bytes!("../../assets/icons/atlas-logo.png"))
+            image::load_from_memory(include_bytes!("../../assets/icons/helm-logo.png"))
                 .expect("embedded Atlas logo must decode")
                 .into_rgba8();
         for pixel in pixels.pixels_mut() {
             if !dark {
-                // The white source has watermark opacity (48/255 in its body).
                 // Use solid black ink on light surfaces, retaining antialiased edges.
                 pixel.0[..3].fill(0);
-                pixel.0[3] = (u16::from(pixel.0[3]) * 255 / 48).min(255) as u8;
             }
             pixel.0.swap(0, 2); // GPUI uploads straight BGRA.
         }

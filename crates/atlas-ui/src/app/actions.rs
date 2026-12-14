@@ -1306,20 +1306,10 @@ impl App {
                                 .active_tab_data()
                                 .and_then(|tab| tab.location.fs_dir().map(PathBuf::from))
                         });
-                    let target_dir = target
-                        .and_then(|p| {
-                            if p.is_dir() {
-                                Some(p)
-                            } else if p.is_file() {
-                                p.parent().map(std::path::Path::to_path_buf)
-                            } else {
-                                Some(p)
-                            }
-                        })
-                        .or_else(dirs::home_dir);
-                    self.spawn_new_window(target_dir);
+                    self.spawn_new_window(target);
                 }
                 Action::OpenDirInRightSplit { pane, path } => {
+                    let reveal = path.is_file().then(|| path.clone());
                     let dir = if path.is_file() {
                         path.parent()
                             .map(std::path::Path::to_path_buf)
@@ -1334,9 +1324,13 @@ impl App {
                         .unwrap_or(pane);
                     self.split_pane(tabs_id, false);
                     let new_pane = self.state.focused_tile;
+                    if let Some(file) = reveal {
+                        self.pending_select = Some((new_pane, file));
+                    }
                     self.navigate(new_pane, dir);
                 }
                 Action::OpenDirInBottomSplit { pane, path } => {
+                    let reveal = path.is_file().then(|| path.clone());
                     let dir = if path.is_file() {
                         path.parent()
                             .map(std::path::Path::to_path_buf)
@@ -1351,6 +1345,9 @@ impl App {
                         .unwrap_or(pane);
                     self.split_pane(tabs_id, true);
                     let new_pane = self.state.focused_tile;
+                    if let Some(file) = reveal {
+                        self.pending_select = Some((new_pane, file));
+                    }
                     self.navigate(new_pane, dir);
                 }
                 Action::OpenSelectedDirInRightSplit | Action::OpenSelectedDirInBottomSplit => {
@@ -2055,14 +2052,19 @@ impl App {
     pub(crate) fn detach_focused_tab(&mut self) {
         #[cfg(windows)]
         if let Some(data) = self.tab_data_for(self.state.focused_tile).cloned() {
-            self.transfer_tab_to_window(data, true);
+            self.transfer_tab_to_window(data, true, None);
         }
         #[cfg(not(windows))]
         self.toast_error("Tab detach through OLE is available on Windows".to_owned());
     }
 
     #[cfg(windows)]
-    fn transfer_tab_to_window(&mut self, data: atlas_model::pane::TabData, close_source: bool) {
+    fn transfer_tab_to_window(
+        &mut self,
+        data: atlas_model::pane::TabData,
+        close_source: bool,
+        reveal: Option<PathBuf>,
+    ) {
         #[cfg(windows)]
         {
             let tab = self.state.focused_tile;
@@ -2080,10 +2082,24 @@ impl App {
             use crate::dnd::windows::{ole_clipboard, DndEvent};
             let result = (|| -> Result<(), String> {
                 let executable = std::env::current_exe().map_err(|error| error.to_string())?;
-                let same_location = self
-                    .tab_data_for(tab)
-                    .is_some_and(|current| current.location == data.location);
-                let runtime = self.state.tab_states.get(&tab);
+                let same_location = reveal.is_none()
+                    && self
+                        .tab_data_for(tab)
+                        .is_some_and(|current| current.location == data.location);
+                // The source tab's search and filters could hide the revealed file.
+                let runtime = self
+                    .state
+                    .tab_states
+                    .get(&tab)
+                    .filter(|_| reveal.is_none());
+                let (types, sizes) = if reveal.is_none() {
+                    (
+                        self.type_filters.get(&tab).cloned().unwrap_or_default(),
+                        self.size_filters.get(&tab).cloned().unwrap_or_default(),
+                    )
+                } else {
+                    Default::default()
+                };
                 let offset = same_location
                     .then(|| self.scroll_handles.get(&tab))
                     .flatten()
@@ -2110,10 +2126,11 @@ impl App {
                     &miller_offsets,
                     same_location,
                     ole_clipboard::ViewFilters {
-                        types: self.type_filters.get(&tab).cloned().unwrap_or_default(),
-                        sizes: self.size_filters.get(&tab).cloned().unwrap_or_default(),
+                        types,
+                        sizes,
                         show_hidden: Some(self.state.settings.show_hidden),
                     },
+                    reveal,
                 )?;
                 let event = ole_clipboard::prepare_transfer_ack(&token)?;
                 let mut command = std::process::Command::new(executable);
@@ -2150,6 +2167,9 @@ impl App {
     }
 
     pub(crate) fn spawn_new_window(&mut self, target_dir: Option<PathBuf>) {
+        // A file opens its folder, with the file itself selected there.
+        #[cfg(windows)]
+        let reveal = target_dir.clone().filter(|path| path.is_file());
         let target_dir = target_dir
             .map(|p| {
                 if p.is_file() {
@@ -2165,7 +2185,7 @@ impl App {
                 if let Some(path) = target_dir {
                     data.retarget(path);
                 }
-                self.transfer_tab_to_window(data, false);
+                self.transfer_tab_to_window(data, false, reveal);
                 return;
             }
         }

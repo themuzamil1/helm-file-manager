@@ -226,6 +226,8 @@ impl App {
         #[cfg(windows)]
         let mut pending_tab_restore = None;
         #[allow(unused_mut)]
+        let mut pending_select = None;
+        #[allow(unused_mut)]
         let mut initial_type_filters = HashMap::new();
         #[allow(unused_mut)]
         let mut initial_size_filters = HashMap::new();
@@ -241,7 +243,12 @@ impl App {
                 if let Some(runtime) = state.tab_states.get_mut(&state.focused_tile) {
                     tab.apply_runtime(runtime);
                 }
-                pending_tab_restore = Some((state.focused_tile, tab));
+                if let Some(path) = tab.reveal.clone() {
+                    // Nothing else to restore; a restore would drop this selection.
+                    pending_select = Some((state.focused_tile, path));
+                } else {
+                    pending_tab_restore = Some((state.focused_tile, tab));
+                }
                 crate::dnd::windows::ole_clipboard::acknowledge_tab_transfer(&token);
             }
         }
@@ -1043,7 +1050,7 @@ impl App {
             #[cfg(feature = "provider-host")]
             rename_remote_input: None,
             pending_rename: None,
-            pending_select: None,
+            pending_select,
             pending_batch_select: None,
             batch_blink_origin: std::time::Instant::now(),
             batch_blink_visible: true,
