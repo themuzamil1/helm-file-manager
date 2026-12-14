@@ -2163,7 +2163,7 @@ impl App {
         {
             if let Some(mut data) = self.tab_data_for(self.state.focused_tile).cloned() {
                 if let Some(path) = target_dir {
-                    data.location = atlas_model::location::Location::Directory(path);
+                    data.retarget(path);
                 }
                 self.transfer_tab_to_window(data, false);
                 return;

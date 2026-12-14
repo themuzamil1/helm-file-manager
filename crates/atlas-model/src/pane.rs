@@ -246,6 +246,14 @@ impl TabData {
         }
     }
 
+    /// Point a cloned tab at another directory. The volume identity belongs to
+    /// the old directory, so keeping it would make [`Self::reconcile_volume`]
+    /// rewrite the new path onto the old drive letter.
+    pub fn retarget(&mut self, path: PathBuf) {
+        self.location = Location::Directory(path);
+        self.volume_serial = None;
+    }
+
     /// Pure snapshot reconciliation; the platform queries volumes off-thread.
     /// Archive tabs track the physical archive rather than its virtual members.
     pub fn reconcile_volume(&mut self, volumes: &[(PathBuf, u32)]) -> bool {
@@ -401,5 +409,23 @@ mod tests {
         assert!(json.contains("\"is_branch_view\":true"));
         let restored: TabData = serde_json::from_str(&json).unwrap();
         assert!(restored.is_branch_view);
+    }
+
+    /// "Open in new window" clones the focused tab. A clone of a D: tab sent to
+    /// F: must stay on F:, not be mistaken for a volume that changed letter.
+    #[cfg(windows)]
+    #[test]
+    fn retargeted_clone_stays_on_the_requested_volume() {
+        let volumes = [(PathBuf::from(r"D:\"), 1), (PathBuf::from(r"F:\"), 2)];
+        let mut source = TabData::with_view(PathBuf::from(r"D:\"), ViewMode::Details, 128.0, true);
+        source.reconcile_volume(&volumes);
+        assert_eq!(source.volume_serial, Some(1));
+
+        let target = PathBuf::from(r"F:\backup\clips");
+        let mut clone = source.clone();
+        clone.retarget(target.clone());
+        clone.reconcile_volume(&volumes);
+        assert_eq!(clone.location, Location::Directory(target));
+        assert_eq!(clone.volume_serial, Some(2));
     }
 }
