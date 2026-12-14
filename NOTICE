@@ -1,3 +1,11 @@
+Helm
+A modified version of Atlas File Manager 0.3.0, first changed on 2026-12-14.
+Source: https://github.com/themuzamil1/helm-file-manager
+Helm is not made or endorsed by the Atlas contributors. Its changes are licensed
+under the same terms (GNU AGPL v3.0 or later). The original notice follows.
+
+----------------------------------------------------------------------
+
 Atlas
 Copyright (c) the Atlas contributors
 Licensed under the GNU Affero General Public License v3.0 or later (see LICENSE).

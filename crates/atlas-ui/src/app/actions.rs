@@ -284,7 +284,11 @@ impl App {
                     });
                 }
                 #[cfg(windows)]
-                Action::OpenCrashReports => {
+                action @ (Action::OpenCrashReports | Action::SendCrashReport) => {
+                    // Helm uploads nothing: the user attaches the report to a Helm issue.
+                    if matches!(action, Action::SendCrashReport) {
+                        let _ = open::that(atlas_core::update::ISSUES_URL);
+                    }
                     let newest = atlas_win_space::crash::previous_crash()
                         .and_then(|crash| crash.reports.first().cloned());
                     match newest {
@@ -300,33 +304,6 @@ impl App {
                             }
                         }
                     }
-                }
-                #[cfg(windows)]
-                Action::SendCrashReport => {
-                    let Some(crash) = atlas_win_space::crash::previous_crash() else {
-                        self.toast_info(rust_i18n::t!("crash_report_none").into_owned());
-                        continue;
-                    };
-                    if std::mem::replace(&mut self.crash_report_sent, true) {
-                        self.toast_info(rust_i18n::t!("crash_report_already_sent").into_owned());
-                        continue;
-                    }
-                    self.toast_info(rust_i18n::t!("crash_report_sending").into_owned());
-                    let tx = self.tx.clone();
-                    self.rt.spawn(async move {
-                        let result = atlas_core::crash_report::send(
-                            &crash.reports,
-                            &crash.version,
-                            crash.summary.as_deref(),
-                        )
-                        .await
-                        .map(|_| rust_i18n::t!("crash_report_sent").into_owned())
-                        .map_err(|error| {
-                            tracing::warn!(%error, "crash report upload failed");
-                            rust_i18n::t!("crash_report_failed").into_owned()
-                        });
-                        let _ = tx.send(atlas_model::app_state::BgResult::CrashReportSent(result));
-                    });
                 }
                 Action::GetPremium => {
                     // Regional-price markets buy the Store add-on; the Store listing
@@ -2087,11 +2064,7 @@ impl App {
                         .tab_data_for(tab)
                         .is_some_and(|current| current.location == data.location);
                 // The source tab's search and filters could hide the revealed file.
-                let runtime = self
-                    .state
-                    .tab_states
-                    .get(&tab)
-                    .filter(|_| reveal.is_none());
+                let runtime = self.state.tab_states.get(&tab).filter(|_| reveal.is_none());
                 let (types, sizes) = if reveal.is_none() {
                     (
                         self.type_filters.get(&tab).cloned().unwrap_or_default(),

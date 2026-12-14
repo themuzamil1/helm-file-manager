@@ -77,3 +77,7 @@ leaks*.json
 
 # Unified local delivery artifacts
 /dist/
+
+# Helm build output
+/dist/
+packaging/icons/helm.res

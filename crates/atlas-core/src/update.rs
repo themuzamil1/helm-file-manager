@@ -11,18 +11,21 @@ pub const APP_VERSION: &str = match option_env!("ATLAS_RELEASE_VERSION") {
 
 pub const RELEASES_URL: &str = match option_env!("ATLAS_RELEASES_URL") {
     Some(url) => url,
-    None => "https://github.com/neondeex/atlas-filemanager/releases",
+    None => "https://github.com/themuzamil1/helm-file-manager/releases",
 };
 
 pub const SOURCE_URL: &str = match option_env!("ATLAS_SOURCE_URL") {
     Some(url) => url,
-    None => "https://atlasfm.modhyt.org/source-code",
+    None => "https://github.com/themuzamil1/helm-file-manager",
 };
+
+/// Where Helm users report problems. The Atlas team does not support Helm.
+pub const ISSUES_URL: &str = "https://github.com/themuzamil1/helm-file-manager/issues/new/choose";
 
 #[cfg(not(windows))]
 const RELEASE_API: &str = match option_env!("ATLAS_RELEASE_API") {
     Some(url) => url,
-    None => "https://api.github.com/repos/neondeex/atlas-filemanager/releases/latest",
+    None => "https://api.github.com/repos/themuzamil1/helm-file-manager/releases/latest",
 };
 
 pub struct AppUpdate {

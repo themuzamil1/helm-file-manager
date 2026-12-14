@@ -1,5 +1,5 @@
-blank_issues_enabled: false
+blank_issues_enabled: true
 contact_links:
-  - name: Community Discord
-    url: https://discord.gg/aeAvQ27bgG
-    about: Questions, ideas and chat with the developers
+  - name: Original Atlas project
+    url: https://github.com/neondeex/atlas-filemanager
+    about: Only for problems that also happen in the original Atlas

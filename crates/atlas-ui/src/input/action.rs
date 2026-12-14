@@ -240,7 +240,7 @@ pub enum Action {
     /// Reveal the crash-report folder (newest report selected when there is one).
     #[cfg(windows)]
     OpenCrashReports,
-    /// Upload the previous session's crash report (text only, paths redacted).
+    /// Open Helm's issue page and the crash-report folder; nothing is uploaded.
     #[cfg(windows)]
     SendCrashReport,
     /// Open the Premium purchase options.

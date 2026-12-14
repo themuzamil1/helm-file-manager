@@ -12,7 +12,7 @@ body:
     validations: { required: true }
   - type: input
     id: version
-    attributes: { label: Atlas version, placeholder: "e.g. 0.1.1" }
+    attributes: { label: Helm version, placeholder: "e.g. 0.3.0" }
     validations: { required: true }
   - type: input
     id: os

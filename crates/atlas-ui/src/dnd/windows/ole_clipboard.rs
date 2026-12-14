@@ -724,6 +724,7 @@ mod transfer_tests {
                 show_hidden: Some(true),
             },
             search: None,
+            reveal: None,
         };
         let payload = serde_json::to_vec(&transfer).unwrap();
         let mut frame = (payload.len() as u32).to_le_bytes().to_vec();

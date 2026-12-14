@@ -1,6 +1,9 @@
 # Contributing
 
-Atlas is a Rust/GPUI desktop file manager.
+Helm is a fork of Atlas, a Rust/GPUI desktop file manager. Branch from `helm` and
+open pull requests into `helm` on `themuzamil1/helm-file-manager`, not into Atlas.
+The code keeps its Atlas names (crates, `atlas.exe`), so updates from Atlas stay easy to merge.
+Build a runnable copy with `scripts\build-helm.ps1`.
 
 ## Local Check
 
