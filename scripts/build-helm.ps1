@@ -24,6 +24,17 @@ $rc = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\rc.exe" 
     Sort-Object FullName | Select-Object -Last 1
 if (-not $rc) { throw 'rc.exe is missing. Add the Windows SDK in the Visual Studio Installer.' }
 
+# Rewrite build-machine paths (they hold the Windows user name) in the compiled
+# programs to neutral ones. Encoded flags allow spaces in paths.
+$cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $env:USERPROFILE '.cargo' }
+$rustupHome = if ($env:RUSTUP_HOME) { $env:RUSTUP_HOME } else { Join-Path $env:USERPROFILE '.rustup' }
+$sep = [char]0x1f
+$env:CARGO_ENCODED_RUSTFLAGS = @(
+    "--remap-path-prefix=$cargoHome=~/.cargo",
+    "--remap-path-prefix=$rustupHome=~/.rustup",
+    "--remap-path-prefix=$root=helm"
+) -join $sep
+
 Push-Location $root
 try {
     # Helm icon and product name -> helm.res, linked into the exe by scripts\winfsp-build.rs.

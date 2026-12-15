@@ -31,9 +31,17 @@ Helm is a modified version of **Atlas 0.3.0**, first changed on 2026-12-14. Almo
 
 For the full feature list, see the [Atlas README](https://github.com/neondeex/atlas-filemanager#features).
 
+## Install
+
+1. Download **Helm-…-windows-x64.zip** from the [latest release](https://github.com/themuzamil1/helm-file-manager/releases/latest).
+2. Right-click it > **Extract All**, open the folder and double-click **Install Helm**.
+3. If Windows says "Windows protected your PC", click **More info** > **Run anyway** (Helm is not signed with a paid certificate).
+
+Helm installs for your user only (no admin rights), adds itself to the Start menu and the desktop, and can be removed from Settings > Apps.
+
 ## Build it on Windows
 
-There is no ready-made download: you build Helm yourself.
+To build Helm yourself instead:
 
 1. Install [Rust](https://rustup.rs/), the [Visual Studio C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) with the Windows SDK, and LLVM (`winget install LLVM.LLVM`).
 2. Run:
@@ -70,4 +78,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the checks to run and [ARCHITECTURE.m
 
 [GNU AGPL v3.0 or later](LICENSE), the same as Atlas. If you share a changed version, you must share its source under the same licence.
 
-The Atlas name, logo and some original artwork are **not** covered by that licence; see [NOTICE](NOTICE). They are still in this repo because it is a GitHub fork. Do not use them as your own, and replace the artwork before handing out built copies.
+The Atlas name, logo and some original artwork are **not** covered by that licence; see [NOTICE](NOTICE). Helm's builds use its own artwork instead (`scripts/make-helm-art.py`); the original files remain in this fork's history.
