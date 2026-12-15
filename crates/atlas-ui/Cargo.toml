@@ -85,6 +85,10 @@ windows = { version = "0.61", features = [
     "Win32_UI_Shell",
     "Win32_UI_Shell_Common",
     "Win32_UI_WindowsAndMessaging",
+    # Helm: preview playback (Media Engine + WIC).
+    "Win32_Media_MediaFoundation",
+    "Win32_Graphics_Imaging",
+    "Win32_Graphics_Dxgi_Common",
 ] }
 # windows-core is a direct dep because the #[implement] macro generates code
 # that references `windows_core::IUnknownImpl` by the crate name directly.

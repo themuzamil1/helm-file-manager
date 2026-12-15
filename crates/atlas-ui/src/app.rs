@@ -113,6 +113,14 @@ pub struct App {
     // Phase5: UI-side preview texture caches (state holds only neutral RGBA).
     // Phase5: single-preview texture per tab, keyed by its source path for invalidation.
     pub(crate) preview_textures: HashMap<TileId, (PathBuf, std::sync::Arc<gpui::RenderImage>)>,
+    /// Helm: the video or audio playing in the preview, its newest frame, and
+    /// the progress bar's bounds (for click-to-seek).
+    #[cfg(windows)]
+    pub(crate) media: Option<crate::media_player::MediaPlayer>,
+    #[cfg(windows)]
+    pub(crate) media_frame: Option<std::sync::Arc<gpui::RenderImage>>,
+    #[cfg(windows)]
+    pub(crate) media_bar_bounds: std::rc::Rc<std::cell::Cell<Option<gpui::Bounds<gpui::Pixels>>>>,
     // Phase5: decoded multi-selection thumbnail textures per tab.
     pub(crate) multi_textures: HashMap<TileId, Vec<(PathBuf, std::sync::Arc<gpui::RenderImage>)>>,
     /// Orbiting media thumbnails of the folder preview (own entity: spins without re-rendering App).
@@ -269,6 +277,9 @@ pub struct App {
         std::cell::RefCell<HashMap<TileId, Vec<(usize, gpui::Bounds<gpui::Pixels>)>>>,
     pub(crate) miller_row_rects:
         std::cell::RefCell<HashMap<(TileId, usize), Vec<(usize, gpui::Bounds<gpui::Pixels>)>>>,
+    /// Helm: where each Columns row's drawn name ends (window x), per column, so
+    /// a press on the name drags the file and a press after it starts a marquee.
+    pub(crate) miller_name_right: std::cell::RefCell<HashMap<(TileId, usize), Vec<(usize, f32)>>>,
     pub(crate) details_hit: HashMap<TileId, DetailsHitModel>,
     /// Per-pane circular row slot buffer for Details (shape on miss only).
     pub(crate) details_row_rings: HashMap<TileId, crate::ui::views::details_ring::DetailsRowRing>,

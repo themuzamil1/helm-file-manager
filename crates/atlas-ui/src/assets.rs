@@ -145,6 +145,8 @@ phosphor_icons!(
     "git-branch",
     "x",
     "minus",
+    "play-fill",
+    "pause-fill",
     "square",
     "arrow-left",
     "arrow-right",

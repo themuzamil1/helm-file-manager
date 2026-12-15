@@ -49,8 +49,11 @@ pub(crate) mod group_header;
 #[cfg(test)]
 mod inspector_dg;
 pub mod interactions;
+pub(crate) mod kind_filter_menu;
 pub mod layout_region;
 pub(crate) mod loading_spinner;
+#[cfg(windows)]
+pub(crate) mod media_controls;
 pub mod motion;
 pub(crate) mod operation_feedback;
 pub mod overlay_focus;

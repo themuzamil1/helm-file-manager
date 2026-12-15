@@ -31,8 +31,8 @@ use crate::{
 #[cfg(feature = "provider-host")]
 use crate::{RemoveCloudRemote, RemoveNetworkShare, StartRenameCloudRemote};
 use crate::{
-    SidebarAddCurrentToSection, SidebarDeleteSection, SidebarNewSection, SidebarRemoveFromSection,
-    SidebarRenameSection,
+    SidebarAddCurrentToSection, SidebarClearRecent, SidebarDeleteSection, SidebarNewSection,
+    SidebarRemoveFromSection, SidebarRenameSection,
 };
 use atlas_model::file_entry::FileKind;
 use atlas_model::location::Location;
@@ -1408,6 +1408,14 @@ impl Render for SidebarPanel {
                     }
                 }),
             )
+            .on_action(cx.listener(|this, _: &SidebarClearRecent, _window, cx| {
+                if let Some(app) = this.app.upgrade() {
+                    app.update(cx, |app, cx| {
+                        app.process_actions(vec![Action::ClearRecentFolders]);
+                        cx.notify();
+                    });
+                }
+            }))
             .on_action(
                 cx.listener(|this, action: &SidebarNewSection, _window, cx| {
                     if let Some(app) = this.app.upgrade() {
@@ -3820,17 +3828,56 @@ fn render_section_body(
                 let active = current.is_some_and(|c| c == path.as_path());
                 let shell_tex = sidebar_shell_tex(app, &path, windows_theme, cx);
                 let key = path.clone();
-                let content = nav_row(
-                    SharedString::from(format!("recent-{}", path.display())),
-                    label.clone(),
-                    "folder",
-                    path,
-                    shell_tex,
-                    app,
-                    style,
-                    active,
-                )
-                .into_any_element();
+                let group = SharedString::from(format!("recent-row-{}", path.display()));
+                let remove_app = app.clone();
+                let remove_path = path.clone();
+                let content = div()
+                    .id(SharedString::from(format!(
+                        "recent-wrap-{}",
+                        path.display()
+                    )))
+                    .group(group.clone())
+                    .relative()
+                    .w_full()
+                    .child(nav_row(
+                        SharedString::from(format!("recent-{}", path.display())),
+                        label.clone(),
+                        "folder",
+                        path,
+                        shell_tex,
+                        app,
+                        style,
+                        active,
+                    ))
+                    .child(
+                        div()
+                            .id(SharedString::from(format!(
+                                "recent-remove-{}",
+                                remove_path.display()
+                            )))
+                            .absolute()
+                            .right(px(4.))
+                            .top(px(2.))
+                            .size(crate::ui::rem_px(20.))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .rounded_sm()
+                            .cursor_pointer()
+                            .invisible()
+                            .group_hover(group, gpui::Styled::visible)
+                            .hover(|h| h.bg(hover))
+                            .child(icon(AtlasIcon::X, 11.0, fg))
+                            .on_mouse_down(MouseButton::Left, move |_ev, _window, cx| {
+                                cx.stop_propagation();
+                                let path = remove_path.clone();
+                                remove_app.update(cx, |this, cx| {
+                                    this.process_actions(vec![Action::RemoveRecentFolder(path)]);
+                                    cx.notify();
+                                });
+                            }),
+                    )
+                    .into_any_element();
                 items.push(crate::ui::sidebar_collection::ReferenceItem {
                     path: key,
                     label,
@@ -4664,6 +4711,12 @@ pub(crate) fn sidebar_context_menu(
                     )
                 })
             },
+        );
+    }
+    if kind == SectionKind::Recent {
+        menu = menu.separator().menu(
+            rust_i18n::t!("sidebar_clear_recent"),
+            Box::new(SidebarClearRecent),
         );
     }
     if kind == SectionKind::Custom {

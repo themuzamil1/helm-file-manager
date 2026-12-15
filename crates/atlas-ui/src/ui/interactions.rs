@@ -461,6 +461,22 @@ impl App {
                 .is_some_and(|right| pos.x > right)
     }
 
+    /// Helm: a Columns press to the right of the row's drawn name (plus a little
+    /// slack) is a marquee start, not a file drag.
+    fn miller_press_outside_name(
+        &self,
+        pane: TabId,
+        column: usize,
+        row: usize,
+        pos: gpui::Point<gpui::Pixels>,
+    ) -> bool {
+        self.miller_name_right
+            .borrow()
+            .get(&(pane, column))
+            .and_then(|rows| rows.iter().find(|(idx, _)| *idx == row))
+            .is_some_and(|(_, right)| f32::from(pos.x) > right + 12.0)
+    }
+
     pub(crate) fn details_row_selected(&self, pane: TabId, entry_idx: usize) -> bool {
         self.state
             .tab_states
@@ -657,6 +673,10 @@ impl App {
             && click_count == 1
             && match (target, entry_idx) {
                 (RubberTarget::Pane(pane), Some(_)) => !self.details_press_outside_name(pane, pos),
+                // Helm: Columns too. Name = drag the file; blank row space = marquee.
+                (RubberTarget::MillerColumn(pane, column), Some(index)) => {
+                    !self.miller_press_outside_name(pane, column, index, pos)
+                }
                 _ => false,
             };
         let selected_click = selected_click || item_drag;
@@ -721,8 +741,12 @@ impl App {
                     ts.miller.focused = column;
                     if let (Some(col), Some(idx)) = (ts.miller.columns.get_mut(column), entry_idx) {
                         if !selected || shift || ctrl {
-                            let visible =
-                                col.visible_indices(&ts.filter, ts.show_files, ts.show_folders);
+                            let visible = col.visible_indices(
+                                &ts.filter,
+                                ts.show_files,
+                                ts.show_folders,
+                                &ts.kind_filter,
+                            );
                             col.selection.select(idx, &visible, shift, ctrl);
                         }
                     }

@@ -18,6 +18,12 @@ Helm is a modified version of **Atlas 0.3.0**, first changed on 2026-12-14. Almo
 | **Hover cards your way** | Settings > Files > Hover cards: files only (default), files and folders, or off. The card also follows the pointer now; in Columns, Grid and List view it could show the previous item's name. |
 | **Thin scrollbars** | A thin line at rest that widens when the pointer is on it. |
 | **Details panel remembered** | The preview panel's Details section stays open after a restart (also in Settings > Files). |
+| **Video and audio in the preview** | Press Play on a video or audio file in the preview panel; click the bar to jump. |
+| **"Show only" filter** | Funnel button in the bottom bar: show only some kinds (Images, Videos…) or extensions (.md, .txt…). Folders stay visible. Works in every view. |
+| **Your own sidebar sections** | Right-click a section title, or Settings > Layout > Sidebar sections: new section, rename, reorder, hide. |
+| **Drag from Columns** | Press on a file name and move to drag it; press after the name to draw a selection box. |
+| **Fewer hints** | No window-frame hints; Settings > Files > Button hints turns the rest off. Recent folders can be removed one by one. |
+| **No license menu** | Activate license and Atlas Premium are gone from the menu. |
 | **No crash uploads** | "Send Crash Report" opens this repo's issue page and the report folder. Nothing is sent by itself. |
 | **Own links** | Source, releases and website links point here. |
 

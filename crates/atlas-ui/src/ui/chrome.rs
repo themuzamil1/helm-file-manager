@@ -919,7 +919,12 @@ impl App {
                     tab.miller.columns.get(tab.miller.focused).map_or(
                         Default::default(),
                         |column| {
-                            column.visible_counts(&tab.filter, tab.show_files, tab.show_folders)
+                            column.visible_counts(
+                                &tab.filter,
+                                tab.show_files,
+                                tab.show_folders,
+                                &tab.kind_filter,
+                            )
                         },
                     )
                 } else {
@@ -1332,6 +1337,17 @@ impl App {
                 .child(div().text_xs().child(file_label)),
             )
             .child(order_button)
+            .child(crate::ui::kind_filter_menu::kind_filter_button(
+                view.clone(),
+                pane_id,
+                self.state
+                    .tab_states
+                    .get(&pane_id)
+                    .is_some_and(|ts| !ts.kind_filter.is_empty()),
+                controls,
+                accent,
+                windows_theme,
+            ))
             .child(
                 div()
                     .w(px(1.))

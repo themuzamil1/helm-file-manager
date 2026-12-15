@@ -871,6 +871,12 @@ impl App {
             cloud_tx,
             // Phase5: preview texture caches + overlay focus start empty.
             preview_textures: HashMap::new(),
+            #[cfg(windows)]
+            media: None,
+            #[cfg(windows)]
+            media_frame: None,
+            #[cfg(windows)]
+            media_bar_bounds: Default::default(),
             multi_textures: HashMap::new(),
             dir_ring: None,
             tree_rows_cache: HashMap::new(),
@@ -917,6 +923,7 @@ impl App {
             recent_folder_navigation: None,
             row_rects: std::cell::RefCell::new(HashMap::new()),
             miller_row_rects: std::cell::RefCell::new(HashMap::new()),
+            miller_name_right: std::cell::RefCell::new(HashMap::new()),
             details_hit: HashMap::new(),
             details_row_rings: HashMap::new(),
             details_row_texts: Default::default(),

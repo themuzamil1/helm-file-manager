@@ -1656,6 +1656,22 @@ impl App {
                     }
                     atlas_core::util::config::save_profiles(&self.state.profiles);
                 }
+                Action::RemoveRecentFolder(path) => {
+                    use atlas_model::profiles::RecentFoldersFeature;
+                    let profile = self.state.profiles.active_mut();
+                    let mut recent = profile.scoped::<RecentFoldersFeature>();
+                    recent.retain(|p| *p != path);
+                    profile.set_scoped::<RecentFoldersFeature>(&recent);
+                    atlas_core::util::config::save_profiles(&self.state.profiles);
+                }
+                Action::ClearRecentFolders => {
+                    use atlas_model::profiles::RecentFoldersFeature;
+                    self.state
+                        .profiles
+                        .active_mut()
+                        .set_scoped::<RecentFoldersFeature>(&Vec::new());
+                    atlas_core::util::config::save_profiles(&self.state.profiles);
+                }
                 Action::NewSidebarSection { after } => {
                     let sections = &mut self.state.profiles.active_mut().sidebar_sections;
                     let at = after.map_or(sections.len(), |i| (i + 1).min(sections.len()));
@@ -2328,7 +2344,7 @@ impl App {
 
         if !recursive {
             self.restore_search_original_entries(tile);
-            let Some((generation, entries, show_files, show_folders)) =
+            let Some((generation, entries, show_files, show_folders, kinds)) =
                 self.state.tab_states.get_mut(&tile).map(|ts| {
                     ts.search.generation = ts.search.generation.wrapping_add(1);
                     ts.search.status = atlas_model::tab::SearchStatus::Searching;
@@ -2338,6 +2354,7 @@ impl App {
                         ts.entries.clone(),
                         ts.show_files,
                         ts.show_folders,
+                        ts.kind_filter.clone(),
                     )
                 })
             else {
@@ -2350,6 +2367,7 @@ impl App {
                     &query,
                     show_files,
                     show_folders,
+                    &kinds,
                 );
                 let _ = tx.send(atlas_model::app_state::BgResult::FolderFilterResults {
                     tab: tile,

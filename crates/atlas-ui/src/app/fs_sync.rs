@@ -433,8 +433,9 @@ impl App {
             }
             ts.miller.focused = column;
             let col = &mut ts.miller.columns[column];
-            col.refresh_visibility(&ts.filter, ts.show_files, ts.show_folders);
-            let visible = col.visible_indices(&ts.filter, ts.show_files, ts.show_folders);
+            col.refresh_visibility(&ts.filter, ts.show_files, ts.show_folders, &ts.kind_filter);
+            let visible =
+                col.visible_indices(&ts.filter, ts.show_files, ts.show_folders, &ts.kind_filter);
             if !visible.contains(&idx) {
                 return;
             }

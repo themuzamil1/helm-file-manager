@@ -492,11 +492,11 @@ impl Element for MillerDgElement {
             app.miller_column_bounds
                 .retain(|(pane, _), _| *pane != pane_id);
 
-            let Some((miller_columns, filter, show_files, show_folders)) = app
+            let Some((miller_columns, filter, show_files, show_folders, kinds)) = app
                 .state
                 .tab_states
                 .get(&pane_id)
-                .map(|ts| (ts.miller.columns.clone(), ts.filter.clone(), ts.show_files, ts.show_folders))
+                .map(|ts| (ts.miller.columns.clone(), ts.filter.clone(), ts.show_files, ts.show_folders, ts.kind_filter.clone()))
             else {
                 return Vec::new();
             };
@@ -506,7 +506,7 @@ impl Element for MillerDgElement {
 
             for ci in 0..column_count {
                 let col = &miller_columns[ci];
-                let visible = col.visible_indices(&filter, show_files, show_folders);
+                let visible = col.visible_indices(&filter, show_files, show_folders, &kinds);
                 let col_w = widths.get(ci).copied().unwrap_or(MILLER_COL_W * zoom);
                 let col_x = miller_col_left(&widths, ci);
                 let col_slots = miller_column_cut(col_x, 0.0, col_w, col_h, header_h);
@@ -891,6 +891,21 @@ impl Element for MillerDgElement {
                 app.miller_row_rects
                     .borrow_mut()
                     .insert((pane_id, col.col_idx), rows);
+                let name_right: Vec<_> = col
+                    .rows
+                    .iter()
+                    .filter(|row| row.interactive)
+                    .map(|row| {
+                        let name = row.slots.name_slot.to_bounds(bounds.origin);
+                        (
+                            row.row_idx,
+                            f32::from(name.left()) + line_width(&row.name_line),
+                        )
+                    })
+                    .collect();
+                app.miller_name_right
+                    .borrow_mut()
+                    .insert((pane_id, col.col_idx), name_right);
                 if dragging {
                     for row in col.rows.iter().filter(|row| row.interactive && row.is_dir) {
                         app.register_drag_hover_target(DragHoverTarget {

@@ -292,6 +292,9 @@ pub enum Action {
     DeleteActiveProfile,
     DeleteProfile(usize),
     ToggleSidebarSection(usize),
+    /// Helm: take one folder off the Recent list, or empty it.
+    RemoveRecentFolder(std::path::PathBuf),
+    ClearRecentFolders,
     /// Helm: insert a user-made section after `after` (or at the end) and name it.
     NewSidebarSection {
         after: Option<usize>,

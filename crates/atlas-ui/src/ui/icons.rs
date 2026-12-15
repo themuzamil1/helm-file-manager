@@ -113,6 +113,9 @@ pub(crate) enum AtlasIcon {
     Translate,
     FolderOpen,
     FileZip,
+    // Helm: media playback.
+    Play,
+    Pause,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -215,6 +218,8 @@ impl AtlasIcon {
             Self::BookmarkSimple => "icons/ph/bookmark-simple.svg",
             Self::X => "icons/ph/x.svg",
             Self::Minus => "icons/ph/minus.svg",
+            Self::Play => "icons/ph/play-fill.svg",
+            Self::Pause => "icons/ph/pause-fill.svg",
             Self::Funnel => "icons/ph/funnel.svg",
             Self::Square => "icons/ph/square.svg",
             Self::ArrowLeft => "icons/ph/arrow-left.svg",
@@ -409,6 +414,8 @@ pub(crate) fn windows_icon_glyph(kind: AtlasIcon) -> &'static str {
         AtlasIcon::Lifebuoy => "\u{E789}",
         AtlasIcon::TerminalWindow => "\u{E756}",
         AtlasIcon::Minus => "\u{E738}",
+        AtlasIcon::Play => "\u{E768}",
+        AtlasIcon::Pause => "\u{E769}",
         AtlasIcon::Funnel => "\u{E71C}",
         AtlasIcon::Square => "\u{E739}",
         AtlasIcon::TrayArrowDown => "\u{E896}",

@@ -49,6 +49,7 @@ struct ColumnVisibility {
     filter: String,
     files: bool,
     folders: bool,
+    kinds: KindFilter,
     indices: Arc<Vec<usize>>,
     counts: VisibleCounts,
 }
@@ -183,42 +184,69 @@ impl MillerColumn {
         filter: &str,
         files: bool,
         folders: bool,
+        kinds: &KindFilter,
     ) -> Option<&ColumnVisibility> {
         self.visibility.as_ref().filter(|cache| {
             Arc::ptr_eq(&cache.entries, &self.entries)
                 && cache.filter == filter
                 && cache.files == files
                 && cache.folders == folders
+                && cache.kinds == *kinds
         })
     }
 
-    pub fn visible_indices(&self, filter: &str, files: bool, folders: bool) -> Arc<Vec<usize>> {
-        self.cached_visibility(filter, files, folders).map_or_else(
-            || Arc::new(filter_visible_entries(&self.entries, filter, files, folders).0),
-            |cache| cache.indices.clone(),
-        )
+    pub fn visible_indices(
+        &self,
+        filter: &str,
+        files: bool,
+        folders: bool,
+        kinds: &KindFilter,
+    ) -> Arc<Vec<usize>> {
+        self.cached_visibility(filter, files, folders, kinds)
+            .map_or_else(
+                || Arc::new(filter_visible_entries(&self.entries, filter, files, folders, kinds).0),
+                |cache| cache.indices.clone(),
+            )
     }
 
-    pub fn visible_counts(&self, filter: &str, files: bool, folders: bool) -> VisibleCounts {
-        self.cached_visibility(filter, files, folders).map_or_else(
-            || filter_visible_entries(&self.entries, filter, files, folders).1,
-            |cache| cache.counts,
-        )
+    pub fn visible_counts(
+        &self,
+        filter: &str,
+        files: bool,
+        folders: bool,
+        kinds: &KindFilter,
+    ) -> VisibleCounts {
+        self.cached_visibility(filter, files, folders, kinds)
+            .map_or_else(
+                || filter_visible_entries(&self.entries, filter, files, folders, kinds).1,
+                |cache| cache.counts,
+            )
     }
 
     /// Keep original entry indices in selection/operations. Only display
     /// positions are compressed, and only a changed projection drops selection.
-    pub fn refresh_visibility(&mut self, filter: &str, files: bool, folders: bool) {
-        if self.cached_visibility(filter, files, folders).is_some() {
+    pub fn refresh_visibility(
+        &mut self,
+        filter: &str,
+        files: bool,
+        folders: bool,
+        kinds: &KindFilter,
+    ) {
+        if self
+            .cached_visibility(filter, files, folders, kinds)
+            .is_some()
+        {
             return;
         }
-        let (indices, counts) = filter_visible_entries(&self.entries, filter, files, folders);
+        let (indices, counts) =
+            filter_visible_entries(&self.entries, filter, files, folders, kinds);
         self.selection.retain_visible(&indices);
         self.visibility = Some(ColumnVisibility {
             entries: self.entries.clone(),
             filter: filter.into(),
             files,
             folders,
+            kinds: kinds.clone(),
             indices: Arc::new(indices),
             counts,
         });
@@ -576,6 +604,8 @@ pub struct TabState {
     /// Per-pane visibility toggles, mirrored from `TabData` so the cached
     /// filtering below doesn't need access to the pane tree.
     pub show_files: bool,
+    /// Helm: bottom-bar file filter (see [`KindFilter`]).
+    pub kind_filter: KindFilter,
     pub show_folders: bool,
     /// A metadata-only listing found entries omitted by hidden/system settings.
     pub has_excluded_items: bool,
@@ -609,6 +639,7 @@ pub struct TabState {
     pub visible_valid: bool,
     visible_show_files: bool,
     visible_show_folders: bool,
+    visible_kind_filter: KindFilter,
     counts: VisibleCounts,
     /// Cached set of unique category labels (e.g. "Carpeta", "Imagen") derived from
     /// `entries`, rebuilt only when `entries_version` advances.
@@ -640,6 +671,7 @@ impl Default for TabState {
             entries: std::sync::Arc::new([]),
             filter: String::new(),
             show_files: true,
+            kind_filter: KindFilter::new(),
             show_folders: true,
             has_excluded_items: false,
             load_state: LoadState::NotLoaded,
@@ -661,6 +693,7 @@ impl Default for TabState {
             visible_valid: false,
             visible_show_files: true,
             visible_show_folders: true,
+            visible_kind_filter: KindFilter::new(),
             counts: VisibleCounts::default(),
             type_labels: Vec::new(),
             type_labels_version: u64::MAX, // force rebuild on first call
@@ -809,14 +842,26 @@ impl TabState {
 
     pub fn refresh_miller_visibility(&mut self) {
         for column in &mut self.miller.columns {
-            column.refresh_visibility(&self.filter, self.show_files, self.show_folders);
+            column.refresh_visibility(
+                &self.filter,
+                self.show_files,
+                self.show_folders,
+                &self.kind_filter,
+            );
         }
     }
 
     pub fn miller_visible_indices(&self, column: usize) -> Arc<Vec<usize>> {
         self.miller.columns.get(column).map_or_else(
             || Arc::new(Vec::new()),
-            |column| column.visible_indices(&self.filter, self.show_files, self.show_folders),
+            |column| {
+                column.visible_indices(
+                    &self.filter,
+                    self.show_files,
+                    self.show_folders,
+                    &self.kind_filter,
+                )
+            },
         )
     }
 
@@ -897,8 +942,12 @@ impl TabState {
                 let Some(column) = self.miller.columns.get_mut(self.miller.focused) else {
                     return false;
                 };
-                let visible =
-                    column.visible_indices(&self.filter, self.show_files, self.show_folders);
+                let visible = column.visible_indices(
+                    &self.filter,
+                    self.show_files,
+                    self.show_folders,
+                    &self.kind_filter,
+                );
                 let found = find(
                     &mut visible.iter().map(|i| (*i, &column.entries[*i])),
                     column.selection.keyboard_cursor,
@@ -1086,9 +1135,11 @@ impl TabState {
             || self.visible_filter != self.filter
             || self.visible_show_files != self.show_files
             || self.visible_show_folders != self.show_folders
+            || self.visible_kind_filter != self.kind_filter
         {
             let needle = self.filter.to_lowercase();
             let (show_files, show_folders) = (self.show_files, self.show_folders);
+            let kinds = &self.kind_filter;
             let entries = &self.entries;
             let visible = Arc::make_mut(&mut self.visible);
             visible.clear();
@@ -1104,7 +1155,7 @@ impl TabState {
                 if matches!(entry.kind(), FileKind::Dir) {
                     show_folders
                 } else {
-                    show_files
+                    show_files && kind_allows(kinds, entry)
                 }
             };
             if needle.is_empty() {
@@ -1140,6 +1191,7 @@ impl TabState {
             self.visible_version = self.entries_version;
             self.visible_show_files = self.show_files;
             self.visible_show_folders = self.show_folders;
+            self.visible_kind_filter = self.kind_filter.clone();
             self.visible_valid = true;
             self.group_cache = None;
         }
@@ -1211,6 +1263,7 @@ impl TabState {
         self.visible_version = self.entries_version;
         self.visible_show_files = self.show_files;
         self.visible_show_folders = self.show_folders;
+        self.visible_kind_filter = self.kind_filter.clone();
         self.counts = counts;
         self.visible_valid = true;
         self.group_cache = None;
@@ -1232,6 +1285,7 @@ impl TabState {
             && self.visible_filter == self.filter
             && self.visible_show_files == self.show_files
             && self.visible_show_folders == self.show_folders
+            && self.visible_kind_filter == self.kind_filter
         {
             &*self.visible
         } else {
@@ -1240,6 +1294,7 @@ impl TabState {
                 &self.filter,
                 self.show_files,
                 self.show_folders,
+                &self.kind_filter,
             )
             .0;
             &fresh
@@ -1319,11 +1374,27 @@ impl TabState {
 
 /// CPU-only folder filtering used by the UI worker. Keeping it in the model
 /// makes the background and synchronous paths preserve the same folder order.
+/// Helm: the bottom-bar file filter. Keys are `cat:<file_category key>` (e.g.
+/// `cat:file_kind_image`) or `ext:<lowercase extension>` (e.g. `ext:md`).
+/// Empty shows every file; folders are never hidden by it.
+pub type KindFilter = std::collections::BTreeSet<String>;
+
+pub fn kind_allows(kinds: &KindFilter, entry: &FileEntry) -> bool {
+    if kinds.is_empty() || matches!(entry.kind(), FileKind::Dir) {
+        return true;
+    }
+    let ext = entry.extension().map(|e| e.to_ascii_lowercase());
+    let category = crate::file_entry::file_category(&entry.kind(), ext.as_deref());
+    kinds.contains(&format!("cat:{category}"))
+        || ext.is_some_and(|e| kinds.contains(&format!("ext:{e}")))
+}
+
 pub fn filter_visible_entries(
     entries: &[FileEntry],
     filter: &str,
     show_files: bool,
     show_folders: bool,
+    kinds: &KindFilter,
 ) -> (Vec<usize>, VisibleCounts) {
     let needle = filter.to_lowercase();
     let mut counts = VisibleCounts::default();
@@ -1331,7 +1402,7 @@ pub fn filter_visible_entries(
         if matches!(entry.kind(), FileKind::Dir) {
             show_folders
         } else {
-            show_files
+            show_files && kind_allows(kinds, entry)
         }
     };
     for entry in entries {
@@ -1627,6 +1698,30 @@ mod tests {
         assert!(selection.keyboard_cursor.is_none());
     }
 
+    #[test]
+    fn kind_filter_keeps_folders_and_matches_kinds_or_extensions() {
+        let entries = vec![
+            entry("notes.md", FileKind::File),
+            entry("a.txt", FileKind::File),
+            entry("pic.png", FileKind::File),
+            entry("clip.mp4", FileKind::File),
+            entry("folder", FileKind::Dir),
+        ];
+        let only_md: KindFilter = ["ext:md".to_string()].into_iter().collect();
+        let (md, _) = filter_visible_entries(&entries, "", true, true, &only_md);
+        assert_eq!(md, vec![0, 4]);
+        let media: KindFilter = [
+            "cat:file_kind_image".to_string(),
+            "cat:file_kind_video".to_string(),
+        ]
+        .into_iter()
+        .collect();
+        let (shown, _) = filter_visible_entries(&entries, "", true, true, &media);
+        assert_eq!(shown, vec![2, 3, 4]);
+        let (all, _) = filter_visible_entries(&entries, "", true, true, &KindFilter::new());
+        assert_eq!(all.len(), 5);
+    }
+
     fn entry(name: &str, kind: FileKind) -> FileEntry {
         FileEntry::from(crate::file_entry::FileEntryData {
             name: name.into(),
@@ -1677,12 +1772,12 @@ mod tests {
         );
         column.selection.selected = HashSet::from([0, 1, 2, 3]);
         column.selection.keyboard_cursor = Some(1);
-        column.refresh_visibility("photo", true, false);
-        let first = column.visible_indices("photo", true, false);
+        column.refresh_visibility("photo", true, false, &KindFilter::new());
+        let first = column.visible_indices("photo", true, false, &KindFilter::new());
         assert_eq!(*first, vec![0, 2]);
         assert_eq!(column.selection.selected, HashSet::from([0, 2]));
         assert_eq!(column.selection.keyboard_cursor, None);
-        let counts = column.visible_counts("photo", true, false);
+        let counts = column.visible_counts("photo", true, false, &KindFilter::new());
         assert_eq!(
             (
                 counts.files_shown,
@@ -1693,10 +1788,10 @@ mod tests {
             (2, 3, 0, 1)
         );
         for _ in 0..100 {
-            column.refresh_visibility("photo", true, false);
+            column.refresh_visibility("photo", true, false, &KindFilter::new());
             assert!(Arc::ptr_eq(
                 &first,
-                &column.visible_indices("photo", true, false)
+                &column.visible_indices("photo", true, false, &KindFilter::new())
             ));
         }
         column.set_entries(
@@ -1707,14 +1802,20 @@ mod tests {
             ]
             .into(),
         );
-        column.refresh_visibility("photo", true, false);
-        assert_eq!(*column.visible_indices("photo", true, false), vec![0, 2]);
+        column.refresh_visibility("photo", true, false, &KindFilter::new());
+        assert_eq!(
+            *column.visible_indices("photo", true, false, &KindFilter::new()),
+            vec![0, 2]
+        );
         assert!(!Arc::ptr_eq(
             &first,
-            &column.visible_indices("photo", true, false)
+            &column.visible_indices("photo", true, false, &KindFilter::new())
         ));
-        column.refresh_visibility("photo", false, true);
-        assert_eq!(*column.visible_indices("photo", false, true), vec![1]);
+        column.refresh_visibility("photo", false, true, &KindFilter::new());
+        assert_eq!(
+            *column.visible_indices("photo", false, true, &KindFilter::new()),
+            vec![1]
+        );
         assert!(column.selection.selected.is_empty());
     }
 
@@ -1836,7 +1937,13 @@ mod tests {
         // A prefix scores higher, but filtering must not move it above the
         // earlier file in the directory's existing date/size/name sort order.
         assert_eq!(ts.visible_indices(), &[0, 2]);
-        let (visible, _) = super::filter_visible_entries(&ts.entries, "photo", true, true);
+        let (visible, _) = super::filter_visible_entries(
+            &ts.entries,
+            "photo",
+            true,
+            true,
+            &super::KindFilter::new(),
+        );
         assert_eq!(visible, [0, 2]);
     }
 

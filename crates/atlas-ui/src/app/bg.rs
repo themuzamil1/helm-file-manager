@@ -1167,7 +1167,12 @@ impl App {
                                         .entry((tab, column))
                                         .or_default();
                                     if let Some(position) = c
-                                        .visible_indices(&ts.filter, ts.show_files, ts.show_folders)
+                                        .visible_indices(
+                                            &ts.filter,
+                                            ts.show_files,
+                                            ts.show_folders,
+                                            &ts.kind_filter,
+                                        )
                                         .iter()
                                         .position(|i| *i == cursor)
                                     {
@@ -1195,7 +1200,12 @@ impl App {
                                 if let Some(scroll) = self.miller_scroll_handles.get(&(tab, column))
                                 {
                                     if let Some(position) = c
-                                        .visible_indices(&ts.filter, ts.show_files, ts.show_folders)
+                                        .visible_indices(
+                                            &ts.filter,
+                                            ts.show_files,
+                                            ts.show_folders,
+                                            &ts.kind_filter,
+                                        )
                                         .iter()
                                         .position(|i| *i == idx)
                                     {

@@ -49,6 +49,8 @@ pub mod assets;
 /// Platform drag-and-drop: neutral types + Windows OLE implementation.
 pub(crate) mod dnd;
 pub(crate) mod icon_theme;
+#[cfg(windows)]
+pub(crate) mod media_player;
 pub(crate) mod perf;
 #[cfg(windows)]
 pub(crate) mod shell_file_operation;
@@ -185,6 +187,11 @@ pub struct SidebarMoveSectionDown {
 #[derive(gpui::Action, Clone, PartialEq, Eq, serde::Deserialize)]
 #[action(namespace = atlas, no_json)]
 pub struct SidebarResetSections;
+
+/// Helm: empty the Recent list.
+#[derive(gpui::Action, Clone, PartialEq, Eq, serde::Deserialize)]
+#[action(namespace = atlas, no_json)]
+pub struct SidebarClearRecent;
 
 /// Helm: user-made sidebar sections.
 #[derive(gpui::Action, Clone, PartialEq, Eq, serde::Deserialize)]

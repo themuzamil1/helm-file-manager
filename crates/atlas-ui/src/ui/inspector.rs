@@ -1595,7 +1595,7 @@ impl App {
             PreviewKind::Table => self.render_table_preview(muted, cx),
             PreviewKind::Document => self.render_document_preview(muted),
             PreviewKind::Presentation => self.render_presentation_preview(muted),
-            PreviewKind::Audio => self.render_audio_preview(muted),
+            PreviewKind::Audio => self.render_audio_preview(muted, cx),
             PreviewKind::Dir => self.render_dir_preview(muted, cx),
             PreviewKind::Binary => {
                 let size = match self.state.preview.results.get(&tab) {
@@ -1760,6 +1760,49 @@ impl App {
                 .child(rust_i18n::t!("inspector_loading").to_string())
                 .into_any_element();
         };
+        // Helm: a video shows a Play button; while it plays, its frames replace
+        // the thumbnail and a playback bar replaces the zoom pill.
+        #[cfg(windows)]
+        let video_path = self.shown_preview_path(tab).filter(|p| {
+            p.extension()
+                .and_then(|e| e.to_str())
+                .is_some_and(|e| atlas_model::preview_cache::is_video_ext(&e.to_lowercase()))
+        });
+        #[cfg(not(windows))]
+        let video_path: Option<PathBuf> = None;
+        #[cfg(windows)]
+        let (texture, source) = video_path
+            .as_deref()
+            .and_then(|p| self.media_frame_for(p))
+            .unwrap_or((texture, source));
+        #[cfg(windows)]
+        let video_playing = video_path
+            .as_deref()
+            .is_some_and(|p| self.media_for(p).is_some());
+        #[cfg(not(windows))]
+        let video_playing = false;
+        #[cfg(windows)]
+        let media_layer = video_path.clone().map(|path| {
+            let (fg, muted, surface, accent) = (
+                cx.theme().foreground,
+                cx.theme().muted_foreground,
+                cx.theme().popover,
+                cx.theme().accent,
+            );
+            if video_playing {
+                div()
+                    .absolute()
+                    .bottom(px(10.))
+                    .left(px(10.))
+                    .right(px(10.))
+                    .child(self.media_bar(path, fg, muted, surface, accent, cx))
+                    .into_any_element()
+            } else {
+                self.media_play_overlay(path, fg, cx)
+            }
+        });
+        #[cfg(not(windows))]
+        let media_layer: Option<AnyElement> = None;
         let state = self.preview_view_for_focused();
         let geometry = state
             .viewport
@@ -1893,7 +1936,8 @@ impl App {
                 state,
                 cx,
             ))
-            .child(pill)
+            .when(!video_playing, |stage| stage.child(pill))
+            .children(media_layer)
             .into_any_element()
     }
 
@@ -2153,7 +2197,7 @@ impl App {
     }
 
     /// Audio: cover art (or a placeholder) plus title/artist/album/duration/bitrate.
-    fn render_audio_preview(&mut self, muted: Hsla) -> AnyElement {
+    fn render_audio_preview(&mut self, muted: Hsla, cx: &mut Context<Self>) -> AnyElement {
         let tab = self.state.focused_tile;
         let (title, artist, album, duration_secs, bitrate, has_cover) =
             match self.state.preview.results.get(&tab) {
@@ -2222,6 +2266,21 @@ impl App {
             None => format!("{mins}:{secs:02}"),
         };
         meta = meta.child(div().text_xs().text_color(muted).child(line));
+        // Helm: play the audio file right here.
+        #[cfg(windows)]
+        if let Some(path) = self.shown_preview_path(tab) {
+            let (fg, surface, accent) =
+                (cx.theme().foreground, cx.theme().popover, cx.theme().accent);
+            meta = meta.child(
+                div()
+                    .pt_2()
+                    .w_full()
+                    .max_w(px(320.))
+                    .child(self.media_bar(path, fg, muted, surface, accent, cx)),
+            );
+        }
+        #[cfg(not(windows))]
+        let _ = cx;
         col.child(meta).into_any_element()
     }
 

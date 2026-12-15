@@ -186,7 +186,12 @@ fn ordered(app: &mut App, pane: TabId) -> Vec<usize> {
         ViewMode::Miller => {
             let tab = &app.state.tab_states[&pane];
             tab.miller.columns[0]
-                .visible_indices(&tab.filter, tab.show_files, tab.show_folders)
+                .visible_indices(
+                    &tab.filter,
+                    tab.show_files,
+                    tab.show_folders,
+                    &tab.kind_filter,
+                )
                 .to_vec()
         }
         _ => app.flat_visible_indices(pane).to_vec(),
