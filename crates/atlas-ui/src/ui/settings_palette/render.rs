@@ -1395,7 +1395,18 @@ impl App {
                     .track_scroll(&self.settings_scroll)
                     .px_5()
                     .py_3()
-                    .child(self.render_theme_editor(cx)),
+                    .child(if def.id == "sidebar-sections" {
+                        self.render_sidebar_sections_page(
+                            colors.fg,
+                            colors.muted,
+                            colors.border,
+                            colors.primary,
+                            colors.primary_fg,
+                            cx,
+                        )
+                    } else {
+                        self.render_theme_editor(cx)
+                    }),
             )
             .vertical_scrollbar(&self.settings_scroll)
             .into_any_element();

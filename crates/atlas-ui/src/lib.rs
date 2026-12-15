@@ -186,6 +186,38 @@ pub struct SidebarMoveSectionDown {
 #[action(namespace = atlas, no_json)]
 pub struct SidebarResetSections;
 
+/// Helm: user-made sidebar sections.
+#[derive(gpui::Action, Clone, PartialEq, Eq, serde::Deserialize)]
+#[action(namespace = atlas, no_json)]
+pub struct SidebarNewSection {
+    pub index: usize,
+}
+
+#[derive(gpui::Action, Clone, PartialEq, Eq, serde::Deserialize)]
+#[action(namespace = atlas, no_json)]
+pub struct SidebarRenameSection {
+    pub index: usize,
+}
+
+#[derive(gpui::Action, Clone, PartialEq, Eq, serde::Deserialize)]
+#[action(namespace = atlas, no_json)]
+pub struct SidebarDeleteSection {
+    pub index: usize,
+}
+
+#[derive(gpui::Action, Clone, PartialEq, Eq, serde::Deserialize)]
+#[action(namespace = atlas, no_json)]
+pub struct SidebarAddCurrentToSection {
+    pub index: usize,
+}
+
+#[derive(gpui::Action, Clone, PartialEq, Eq, serde::Deserialize)]
+#[action(namespace = atlas, no_json)]
+pub struct SidebarRemoveFromSection {
+    pub index: usize,
+    pub item: usize,
+}
+
 #[derive(gpui::Action, Clone, PartialEq, Eq, serde::Deserialize)]
 #[action(namespace = atlas, no_json)]
 pub struct OpenSpaceLensForPath {

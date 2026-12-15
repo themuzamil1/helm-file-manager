@@ -15,6 +15,35 @@ use gpui_component::input::InputState;
 use gpui_component::{h_flex, v_flex, ActiveTheme};
 
 impl App {
+    /// Helm: the same popup names a user-made sidebar section.
+    pub(crate) fn open_rename_sidebar_section(&mut self, index: usize) {
+        let is_custom = self
+            .state
+            .profiles
+            .active()
+            .sidebar_sections
+            .get(index)
+            .is_some_and(|s| s.is_custom());
+        if !is_custom {
+            return;
+        }
+        self.rename_profile_input = None;
+        self.renaming_profile_idx = None;
+        self.naming_section = Some(index);
+        self.state.overlay.renaming_profile = true;
+    }
+
+    fn naming_section_name(&self) -> Option<String> {
+        let index = self.naming_section?;
+        self.state
+            .profiles
+            .active()
+            .sidebar_sections
+            .get(index)
+            .and_then(|s| s.custom.as_ref())
+            .map(|c| c.name.clone())
+    }
+
     /// Ensure the rename input exists (seeded with the active profile name) and
     /// return it. Created here so the focus arbiter can claim it the same frame.
     pub(crate) fn rename_profile_input(
@@ -25,13 +54,14 @@ impl App {
         let idx = self
             .renaming_profile_idx
             .unwrap_or(self.state.profiles.active_idx);
-        let name = self
-            .state
-            .profiles
-            .profiles
-            .get(idx)
-            .map(|p| p.name.clone())
-            .unwrap_or_else(|| self.state.profiles.active().name.clone());
+        let name = self.naming_section_name().unwrap_or_else(|| {
+            self.state
+                .profiles
+                .profiles
+                .get(idx)
+                .map(|p| p.name.clone())
+                .unwrap_or_else(|| self.state.profiles.active().name.clone())
+        });
         self.rename_profile_input
             .get_or_insert_with(|| crate::ui::text_input::single_line(window, cx, "", name))
             .clone()
@@ -52,11 +82,17 @@ impl App {
         self.state.overlay.renaming_profile = false;
         self.rename_profile_input = None;
         self.renaming_profile_idx = None;
+        self.naming_section = None;
     }
 
     fn submit_rename_profile(&mut self, cx: &mut Context<Self>) {
         if let Some(input) = self.rename_profile_input.clone() {
             let value = input.read(cx).value().to_string();
+            if let Some(index) = self.naming_section {
+                self.process_actions(vec![Action::RenameSidebarSection { index, name: value }]);
+                self.close_rename_profile();
+                return;
+            }
             let action = self
                 .renaming_profile_idx
                 .map_or(Action::RenameActiveProfile(value.clone()), |index| {
@@ -120,17 +156,22 @@ impl App {
                 div()
                     .text_lg()
                     .font_weight(gpui::FontWeight::SEMIBOLD)
-                    .child(rust_i18n::t!("profile_rename_title").to_string()),
+                    .child(if self.naming_section.is_some() {
+                        rust_i18n::t!("sidebar_section_name_title").to_string()
+                    } else {
+                        rust_i18n::t!("profile_rename_title").to_string()
+                    }),
             )
             .child(
                 v_flex()
                     .gap_1()
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(muted)
-                            .child(rust_i18n::t!("profile_rename_label").to_string()),
-                    )
+                    .child(div().text_xs().text_color(muted).child(
+                        if self.naming_section.is_some() {
+                            rust_i18n::t!("sidebar_section_name_label").to_string()
+                        } else {
+                            rust_i18n::t!("profile_rename_label").to_string()
+                        },
+                    ))
                     .child(crate::ui::text_input::bordered(&input)),
             )
             .child(

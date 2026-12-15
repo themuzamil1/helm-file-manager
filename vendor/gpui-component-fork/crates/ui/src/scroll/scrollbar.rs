@@ -27,6 +27,11 @@ const THUMB_ACTIVE_WIDTH: Pixels = px(8.);
 // Helm: resting thumb is a hairline; it widens to THUMB_ACTIVE_WIDTH under the pointer.
 const THUMB_REST_WIDTH: Pixels = px(3.);
 const THUMB_REST_RADIUS: Pixels = px(3. / 2.);
+
+// Helm: the resting thumb is a light, readable line on dark themes (and dark on light ones).
+fn rest_thumb(cx: &App) -> Hsla {
+    cx.theme().foreground.opacity(0.42)
+}
 const THUMB_ACTIVE_RADIUS: Pixels = px(8. / 2.);
 const THUMB_ACTIVE_INSET: Pixels = px(4.);
 
@@ -434,7 +439,7 @@ impl Scrollbar {
         };
 
         (
-            cx.theme().scrollbar_thumb,
+            rest_thumb(cx),
             cx.theme().scrollbar,
             gpui::transparent_black(),
             width,
@@ -646,7 +651,7 @@ impl Element for Scrollbar {
                                 Self::style_for_hovered_bar(cx)
                             };
                         } else if elapsed < FADE_OUT_DELAY {
-                            idle_state.0 = cx.theme().scrollbar_thumb;
+                            idle_state.0 = rest_thumb(cx);
 
                             if !state.get().idle_timer_scheduled {
                                 let state = state.clone();
@@ -663,7 +668,7 @@ impl Element for Scrollbar {
                             }
                         } else if elapsed < FADE_OUT_DURATION {
                             let opacity = 1.0 - (elapsed - FADE_OUT_DELAY).powi(10);
-                            idle_state.0 = cx.theme().scrollbar_thumb.opacity(opacity);
+                            idle_state.0 = rest_thumb(cx).opacity(opacity);
 
                             // Atlas fork: cached views (AnyView::cached) reuse their last
                             // paint unless notified, which froze the thumb mid-fade.

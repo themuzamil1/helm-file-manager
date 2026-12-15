@@ -270,6 +270,9 @@ pub enum SectionKind {
     Linux,
     Drives,
     Recent,
+    /// Helm: a section the user made; its name and folders live in
+    /// [`SidebarSection::custom`].
+    Custom,
     /// Cloud / network remotes (feature `cloud`). Renders nothing without it.
     #[serde(other)]
     Cloud,
@@ -284,6 +287,7 @@ impl SectionKind {
             Self::Linux => "Linux",
             Self::Drives => "Drives",
             Self::Recent => "Recent",
+            Self::Custom => "Section",
             Self::Cloud => "Network",
         }
     }
@@ -295,6 +299,17 @@ pub struct SidebarSection {
     pub collapsed: bool,
     #[serde(default)]
     pub hidden: bool,
+    /// Helm: name and folders of a user-made section (`SectionKind::Custom`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub custom: Option<CustomSection>,
+}
+
+/// Helm: a named list of folders the user pins to the sidebar.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct CustomSection {
+    pub name: String,
+    #[serde(default)]
+    pub items: Vec<PathBuf>,
 }
 
 impl SidebarSection {
@@ -303,7 +318,25 @@ impl SidebarSection {
             kind,
             collapsed: false,
             hidden: false,
+            custom: None,
         }
+    }
+
+    /// A new, empty user-made section.
+    pub fn new_custom(name: String) -> Self {
+        Self {
+            kind: SectionKind::Custom,
+            collapsed: false,
+            hidden: false,
+            custom: Some(CustomSection {
+                name,
+                items: Vec::new(),
+            }),
+        }
+    }
+
+    pub fn is_custom(&self) -> bool {
+        self.kind == SectionKind::Custom && self.custom.is_some()
     }
 }
 

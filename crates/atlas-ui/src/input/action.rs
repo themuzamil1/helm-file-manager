@@ -292,6 +292,24 @@ pub enum Action {
     DeleteActiveProfile,
     DeleteProfile(usize),
     ToggleSidebarSection(usize),
+    /// Helm: insert a user-made section after `after` (or at the end) and name it.
+    NewSidebarSection {
+        after: Option<usize>,
+    },
+    OpenRenameSidebarSection(usize),
+    RenameSidebarSection {
+        index: usize,
+        name: String,
+    },
+    DeleteSidebarSection(usize),
+    AddToSidebarSection {
+        index: usize,
+        paths: Vec<std::path::PathBuf>,
+    },
+    RemoveFromSidebarSection {
+        index: usize,
+        item: usize,
+    },
     MoveSidebarSectionUp(usize),
     MoveSidebarSectionDown(usize),
     SetSidebarSectionHidden {

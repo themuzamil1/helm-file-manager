@@ -968,6 +968,7 @@ impl App {
             guide_anchors: HashMap::new(),
             create_tag_input: None,
             renaming_profile_idx: None,
+            naming_section: None,
             settings_input: None,
             theme_editor: None,
             theme_fork_error: None,

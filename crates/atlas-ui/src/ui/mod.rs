@@ -69,6 +69,7 @@ pub(crate) mod sidebar_bookmarks;
 pub(crate) mod sidebar_collection;
 pub(crate) mod sidebar_feedback;
 pub(crate) mod sidebar_ink;
+pub(crate) mod sidebar_sections_page;
 // Historical layout fixture; production uses the composed sidebar + RowInk.
 #[cfg(test)]
 mod sidebar_dg;

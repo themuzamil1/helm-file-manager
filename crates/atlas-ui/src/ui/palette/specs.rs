@@ -3071,27 +3071,6 @@ impl App {
                 AtlasIcon::Gear,
                 Action::OpenSettings,
             ),
-            CommandDef::new(
-                "sys.get-premium",
-                rust_i18n::t!("cmd_sys_get_premium_title"),
-                rust_i18n::t!("cmd_sys_get_premium_desc"),
-                AtlasIcon::Star,
-                Action::GetPremium,
-            ),
-            CommandDef::new(
-                "sys.activate-license",
-                rust_i18n::t!("cmd_sys_activate_license_title"),
-                rust_i18n::t!("cmd_sys_activate_license_desc"),
-                AtlasIcon::Lock,
-                Action::ActivateLicense,
-            ),
-            CommandDef::new(
-                "sys.deactivate-license",
-                rust_i18n::t!("cmd_sys_deactivate_license_title"),
-                rust_i18n::t!("cmd_sys_deactivate_license_desc"),
-                AtlasIcon::Lock,
-                Action::DeactivateLicense,
-            ),
             // Crash reports are collected only on Windows (atlas-win-space).
             #[cfg(windows)]
             CommandDef::new(

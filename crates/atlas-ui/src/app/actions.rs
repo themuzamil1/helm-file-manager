@@ -1656,6 +1656,85 @@ impl App {
                     }
                     atlas_core::util::config::save_profiles(&self.state.profiles);
                 }
+                Action::NewSidebarSection { after } => {
+                    let sections = &mut self.state.profiles.active_mut().sidebar_sections;
+                    let at = after.map_or(sections.len(), |i| (i + 1).min(sections.len()));
+                    sections.insert(
+                        at,
+                        atlas_model::profiles::SidebarSection::new_custom(
+                            rust_i18n::t!("sidebar_new_section").into_owned(),
+                        ),
+                    );
+                    atlas_core::util::config::save_profiles(&self.state.profiles);
+                    self.open_rename_sidebar_section(at);
+                }
+                Action::OpenRenameSidebarSection(index) => {
+                    self.open_rename_sidebar_section(index);
+                }
+                Action::RenameSidebarSection { index, name } => {
+                    let name = name.trim().to_string();
+                    if let Some(custom) = self
+                        .state
+                        .profiles
+                        .active_mut()
+                        .sidebar_sections
+                        .get_mut(index)
+                        .and_then(|s| s.custom.as_mut())
+                    {
+                        if !name.is_empty() {
+                            custom.name = name;
+                        }
+                    }
+                    atlas_core::util::config::save_profiles(&self.state.profiles);
+                }
+                Action::DeleteSidebarSection(index) => {
+                    let sections = &mut self.state.profiles.active_mut().sidebar_sections;
+                    // Built-in sections can only be hidden.
+                    if sections.get(index).is_some_and(|s| s.is_custom()) {
+                        sections.remove(index);
+                    }
+                    atlas_core::util::config::save_profiles(&self.state.profiles);
+                }
+                Action::AddToSidebarSection { index, paths } => {
+                    let mut skipped = false;
+                    if let Some(custom) = self
+                        .state
+                        .profiles
+                        .active_mut()
+                        .sidebar_sections
+                        .get_mut(index)
+                        .and_then(|s| s.custom.as_mut())
+                    {
+                        for path in paths {
+                            if !path.is_dir() {
+                                skipped = true;
+                            } else if !custom.items.contains(&path) {
+                                custom.items.push(path);
+                            }
+                        }
+                    }
+                    if skipped {
+                        self.toast_info(
+                            rust_i18n::t!("sidebar_bookmark_folders_only").into_owned(),
+                        );
+                    }
+                    atlas_core::util::config::save_profiles(&self.state.profiles);
+                }
+                Action::RemoveFromSidebarSection { index, item } => {
+                    if let Some(custom) = self
+                        .state
+                        .profiles
+                        .active_mut()
+                        .sidebar_sections
+                        .get_mut(index)
+                        .and_then(|s| s.custom.as_mut())
+                    {
+                        if item < custom.items.len() {
+                            custom.items.remove(item);
+                        }
+                    }
+                    atlas_core::util::config::save_profiles(&self.state.profiles);
+                }
                 Action::MoveSidebarSectionUp(i) => {
                     let sections = &mut self.state.profiles.active_mut().sidebar_sections;
                     if i > 0 && i < sections.len() {
@@ -1696,7 +1775,19 @@ impl App {
                 }
                 Action::ResetSidebarSections => {
                     let profile = self.state.profiles.active_mut();
+                    // Helm: keep user-made sections, shown, after the built-in ones.
+                    let custom: Vec<_> = profile
+                        .sidebar_sections
+                        .iter()
+                        .filter(|s| s.is_custom())
+                        .cloned()
+                        .map(|mut s| {
+                            s.hidden = false;
+                            s
+                        })
+                        .collect();
                     profile.sidebar_sections = atlas_model::profiles::default_sections();
+                    profile.sidebar_sections.extend(custom);
                     profile.set_scoped::<atlas_model::profiles::HiddenPlacesFeature>(&Vec::new());
                     atlas_core::util::config::save_profiles(&self.state.profiles);
                 }

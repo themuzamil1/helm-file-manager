@@ -1188,6 +1188,15 @@ pub(crate) static SETTINGS: LazyLock<Vec<SettingDef>> = LazyLock::new(|| {
             },
         },
         SettingDef {
+            id: "sidebar-sections",
+            category: Category::Layout,
+            icon: AtlasIcon::SidebarSimple,
+            title: "sp_sidebar_sections",
+            desc: Some("sp_sidebar_sections_desc"),
+            keywords: "sidebar sections order hide show custom new section barra lateral secciones",
+            control: Control::Page { searchable: false },
+        },
+        SettingDef {
             id: "button-hints",
             category: Category::Files,
             icon: AtlasIcon::Info,

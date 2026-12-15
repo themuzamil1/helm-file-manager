@@ -30,6 +30,10 @@ use crate::{
 };
 #[cfg(feature = "provider-host")]
 use crate::{RemoveCloudRemote, RemoveNetworkShare, StartRenameCloudRemote};
+use crate::{
+    SidebarAddCurrentToSection, SidebarDeleteSection, SidebarNewSection, SidebarRemoveFromSection,
+    SidebarRenameSection,
+};
 use atlas_model::file_entry::FileKind;
 use atlas_model::location::Location;
 use atlas_model::profiles::{SectionKind, SidebarSection};
@@ -687,9 +691,6 @@ fn atlas_launcher_content(
     let accent_fg = cx.theme().accent_foreground;
     let hover = control_hover(fg);
     // Licensed users never see the activation entries.
-    let premium = atlas_model::edition::current() == atlas_model::edition::Edition::Full;
-    let license_app = app.clone();
-    let license_popover = popover.clone();
 
     let colors = MenuColors {
         fg,
@@ -734,34 +735,6 @@ fn atlas_launcher_content(
             None,
             colors,
         ))
-        .when(!premium, |menu| {
-            menu.child(atlas_launcher_row(
-                license_app.clone(),
-                license_popover.clone(),
-                "atlas-launcher-activate-license",
-                AtlasIcon::Lock,
-                rust_i18n::t!("atlas_menu_activate_license").to_string(),
-                Some(rust_i18n::t!("atlas_menu_activate_license_hint").to_string()),
-                false,
-                false,
-                Some(Action::ActivateLicense),
-                None,
-                colors,
-            ))
-            .child(atlas_launcher_row(
-                license_app,
-                license_popover,
-                "atlas-launcher-get-premium",
-                AtlasIcon::Star,
-                rust_i18n::t!("atlas_menu_get_premium").to_string(),
-                Some(rust_i18n::t!("atlas_menu_get_premium_hint").to_string()),
-                false,
-                false,
-                Some(Action::GetPremium),
-                None,
-                colors,
-            ))
-        })
         .child(atlas_launcher_row(
             app.clone(),
             popover.clone(),
@@ -1436,6 +1409,73 @@ impl Render for SidebarPanel {
                 }),
             )
             .on_action(
+                cx.listener(|this, action: &SidebarNewSection, _window, cx| {
+                    if let Some(app) = this.app.upgrade() {
+                        let after = Some(action.index);
+                        app.update(cx, |app, cx| {
+                            app.process_actions(vec![Action::NewSidebarSection { after }]);
+                            cx.notify();
+                        });
+                    }
+                }),
+            )
+            .on_action(
+                cx.listener(|this, action: &SidebarRenameSection, _window, cx| {
+                    if let Some(app) = this.app.upgrade() {
+                        let index = action.index;
+                        app.update(cx, |app, cx| {
+                            app.process_actions(vec![Action::OpenRenameSidebarSection(index)]);
+                            cx.notify();
+                        });
+                    }
+                }),
+            )
+            .on_action(
+                cx.listener(|this, action: &SidebarDeleteSection, _window, cx| {
+                    if let Some(app) = this.app.upgrade() {
+                        let index = action.index;
+                        app.update(cx, |app, cx| {
+                            app.process_actions(vec![Action::DeleteSidebarSection(index)]);
+                            cx.notify();
+                        });
+                    }
+                }),
+            )
+            .on_action(
+                cx.listener(|this, action: &SidebarAddCurrentToSection, _window, cx| {
+                    if let Some(app) = this.app.upgrade() {
+                        let index = action.index;
+                        app.update(cx, |app, cx| {
+                            let dir = app
+                                .state
+                                .active_tab_data()
+                                .and_then(|tab| tab.location.fs_dir().map(PathBuf::from));
+                            if let Some(dir) = dir {
+                                app.process_actions(vec![Action::AddToSidebarSection {
+                                    index,
+                                    paths: vec![dir],
+                                }]);
+                            }
+                            cx.notify();
+                        });
+                    }
+                }),
+            )
+            .on_action(
+                cx.listener(|this, action: &SidebarRemoveFromSection, _window, cx| {
+                    if let Some(app) = this.app.upgrade() {
+                        let (index, item) = (action.index, action.item);
+                        app.update(cx, |app, cx| {
+                            app.process_actions(vec![Action::RemoveFromSidebarSection {
+                                index,
+                                item,
+                            }]);
+                            cx.notify();
+                        });
+                    }
+                }),
+            )
+            .on_action(
                 cx.listener(|this, action: &SidebarHideSection, _window, cx| {
                     if let Some(app) = this.app.upgrade() {
                         let index = action.index;
@@ -1726,7 +1766,8 @@ impl Render for SidebarPanel {
             {
                 let body = render_section_body(
                     div().w_full().flex().flex_col().gap_1(),
-                    &section.kind,
+                    idx,
+                    &section,
                     &app,
                     style,
                     current_path.as_deref(),
@@ -1743,8 +1784,8 @@ impl Render for SidebarPanel {
                 };
                 col = col.child(crate::ui::reveal::DisclosureBody::new(
                     SharedString::from(format!(
-                        "sidebar-disclosure-{}-{:?}",
-                        active_profile_name, section.kind
+                        "sidebar-disclosure-{}-{:?}-{}",
+                        active_profile_name, section.kind, idx
                     )),
                     !section.collapsed,
                     body,
@@ -2864,6 +2905,35 @@ fn render_collapsed_sections(
                     section_has_items = true;
                 }
             }
+            SectionKind::Custom => {
+                let items: Vec<PathBuf> = section
+                    .custom
+                    .as_ref()
+                    .map(|c| c.items.clone())
+                    .unwrap_or_default();
+                if !items.is_empty() && before {
+                    col = col.child(collapsed_divider());
+                }
+                for path in items {
+                    let label = path
+                        .file_name()
+                        .map(|n| n.to_string_lossy().into_owned())
+                        .unwrap_or_else(|| path.display().to_string());
+                    let active = current.is_some_and(|c| c == path.as_path());
+                    let shell_tex = sidebar_shell_tex(app, &path, windows_theme, cx);
+                    col = col.child(collapsed_nav_row(
+                        SharedString::from(format!("rail-custom-{}", path.display())),
+                        label,
+                        "folder",
+                        path,
+                        shell_tex,
+                        app,
+                        style,
+                        active,
+                    ));
+                    section_has_items = true;
+                }
+            }
             SectionKind::Cloud => {
                 #[cfg(feature = "provider-host")]
                 {
@@ -3531,13 +3601,15 @@ fn collapsed_cloud_remote_row(
 
 fn render_section_body(
     mut col: gpui::Div,
-    kind: &SectionKind,
+    section_idx: usize,
+    section: &SidebarSection,
     app: &Entity<AtlasApp>,
     style: SidebarStyle,
     current: Option<&std::path::Path>,
     current_location: Option<&Location>,
     cx: &mut Context<SidebarPanel>,
 ) -> gpui::Div {
+    let kind = &section.kind;
     let SidebarStyle {
         hover,
         fg,
@@ -3783,6 +3855,66 @@ fn render_section_body(
                         .into_any_element(),
                 ),
             });
+        }
+        SectionKind::Custom => {
+            let items: Vec<PathBuf> = section
+                .custom
+                .as_ref()
+                .map(|c| c.items.clone())
+                .unwrap_or_default();
+            let mut list = div().w_full().flex().flex_col().gap_1();
+            if items.is_empty() {
+                // Rows move dropped files into their folder (as in Places), so
+                // only the title and this empty line add folders to the section.
+                list = list.child(custom_section_drop(
+                    div().w_full().rounded(px(7.)).child(empty_row(
+                        rust_i18n::t!("sidebar_section_empty").to_string(),
+                        muted,
+                    )),
+                    app,
+                    section_idx,
+                    hover,
+                ));
+            }
+            for (item, path) in items.into_iter().enumerate() {
+                let label = path
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_else(|| path.display().to_string());
+                let active = current.is_some_and(|c| c == path.as_path());
+                let shell_tex = sidebar_shell_tex(app, &path, windows_theme, cx);
+                list = list.child(
+                    div()
+                        .id(SharedString::from(format!(
+                            "custom-{section_idx}-{}",
+                            path.display()
+                        )))
+                        .w_full()
+                        .child(nav_row(
+                            SharedString::from(format!(
+                                "custom-row-{section_idx}-{}",
+                                path.display()
+                            )),
+                            label,
+                            "folder",
+                            path,
+                            shell_tex,
+                            app,
+                            style,
+                            active,
+                        ))
+                        .context_menu(move |menu, _window, _cx| {
+                            menu.menu(
+                                rust_i18n::t!("sidebar_remove_from_section"),
+                                Box::new(SidebarRemoveFromSection {
+                                    index: section_idx,
+                                    item,
+                                }),
+                            )
+                        }),
+                );
+            }
+            col = col.child(list);
         }
         SectionKind::Cloud => {
             #[cfg(feature = "provider-host")]
@@ -4333,13 +4465,15 @@ fn section_header(
                 || sidebar_label(&section.kind),
                 |section| section.title.clone(),
             )
+    } else if let Some(custom) = section.custom.as_ref() {
+        custom.name.to_uppercase()
     } else {
         sidebar_label(&section.kind)
     };
     let app_click = app.clone();
     // Disclosure chevron on the right (Figma "Section Header").
     let chevron = crate::ui::reveal::chevron(
-        SharedString::from(format!("sidebar-chevron-{:?}", section.kind)),
+        SharedString::from(format!("sidebar-chevron-{:?}-{idx}", section.kind)),
         !section.collapsed,
         muted,
     );
@@ -4459,6 +4593,9 @@ fn section_header(
                 });
             })
         })
+        .when(section.is_custom(), |row| {
+            custom_section_drop(row, app, idx, hover)
+        })
         .context_menu(move |menu, window, cx| {
             sidebar_context_menu(
                 menu,
@@ -4529,6 +4666,26 @@ pub(crate) fn sidebar_context_menu(
             },
         );
     }
+    if kind == SectionKind::Custom {
+        menu = menu
+            .separator()
+            .menu(
+                rust_i18n::t!("sidebar_add_current_folder"),
+                Box::new(SidebarAddCurrentToSection { index: idx }),
+            )
+            .menu(
+                rust_i18n::t!("sidebar_rename_section"),
+                Box::new(SidebarRenameSection { index: idx }),
+            )
+            .menu(
+                rust_i18n::t!("sidebar_delete_section"),
+                Box::new(SidebarDeleteSection { index: idx }),
+            );
+    }
+    menu = menu.separator().menu(
+        rust_i18n::t!("sidebar_new_section"),
+        Box::new(SidebarNewSection { index: idx }),
+    );
     menu = menu.separator().menu(
         rust_i18n::t!("sidebar_restore_order"),
         Box::new(SidebarResetSections),
@@ -4562,7 +4719,43 @@ pub(crate) fn sidebar_label(kind: &SectionKind) -> String {
         SectionKind::Drives => rust_i18n::t!("sidebar_drives").to_string(),
         SectionKind::Cloud => rust_i18n::t!("sidebar_cloud").to_string(),
         SectionKind::Recent => rust_i18n::t!("sidebar_recent").to_string(),
+        SectionKind::Custom => rust_i18n::t!("sidebar_new_section").to_string(),
     }
+}
+
+/// Helm: folders dropped on a user-made section are added to it.
+fn custom_section_drop<E: InteractiveElement>(
+    el: E,
+    app: &Entity<AtlasApp>,
+    index: usize,
+    hover: Hsla,
+) -> E {
+    let drop_app = app.clone();
+    let drop_app_ext = app.clone();
+    el.on_drag_over::<DraggedFiles>(move |s, _, _, _| s.bg(hover))
+        .on_drag_over::<gpui::ExternalPaths>(move |s, _, _, _| s.bg(hover))
+        .on_drop::<DraggedFiles>(move |d, window, cx| {
+            if !is_sidebar_drop_allowed(&drop_app, window.mouse_position(), cx) {
+                return;
+            }
+            let paths = d.paths.clone();
+            cx.stop_propagation();
+            drop_app.update(cx, |this, cx| {
+                this.process_actions(vec![Action::AddToSidebarSection { index, paths }]);
+                cx.notify();
+            });
+        })
+        .on_drop::<gpui::ExternalPaths>(move |paths, window, cx| {
+            if !is_sidebar_drop_allowed(&drop_app_ext, window.mouse_position(), cx) {
+                return;
+            }
+            let paths = paths.paths().to_vec();
+            cx.stop_propagation();
+            drop_app_ext.update(cx, |this, cx| {
+                this.process_actions(vec![Action::AddToSidebarSection { index, paths }]);
+                cx.notify();
+            });
+        })
 }
 
 pub(crate) fn linux_root_label(path: &std::path::Path) -> String {
