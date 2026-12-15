@@ -1391,8 +1391,14 @@ impl App {
             // Stable id: the per-row tooltip lives in a sibling overlay so hover
             // changes never reset the tree's keyed state (checkbox pop, FLIP,
             // presence, disclosure chevrons).
-            let tooltip_overlay = tooltip_target.zip(tree_tooltip).map(|(target, data)| {
-                crate::ui::views::hover_tooltip_overlay("tree", pane_id, target, data)
+            let tooltip_overlay = tooltip_target.zip(tree_tooltip).and_then(|(target, data)| {
+                crate::ui::views::hover_tooltip_overlay(
+                    "tree",
+                    pane_id,
+                    target,
+                    data,
+                    self.state.settings.hover_cards,
+                )
             });
 
             // Inline rename editor over the row's name slot (same geometry as paint).

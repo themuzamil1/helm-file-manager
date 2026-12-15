@@ -1378,7 +1378,9 @@ impl App {
             .on_file_drag_grid(view.clone(), pane_id)
             .into_any_element();
 
-        let tooltip_data = self
+        // Helm: one overlay per hovered item, so the card follows the pointer
+        // instead of keeping the first item's text (gpui retargets by element id).
+        let tooltip_overlay = self
             .grid_hover
             .filter(|_| self.ctx_menu.is_none())
             .filter(|(hover_pane, _)| *hover_pane == pane_id)
@@ -1394,6 +1396,15 @@ impl App {
                             matches!(entry.kind(), FileKind::Dir),
                             entry.size(),
                             entry.modified,
+                        )
+                    })
+                    .and_then(|data| {
+                        crate::ui::views::hover_tooltip_overlay(
+                            "grid",
+                            pane_id,
+                            entry_idx,
+                            data,
+                            self.state.settings.hover_cards,
                         )
                     })
             });
@@ -1434,19 +1445,6 @@ impl App {
                 if ev.modifiers.control || ev.modifiers.platform {
                     ctrl_scroll(ev, pane_id, &scroll_view, window, cx);
                 }
-            })
-            .when_some(tooltip_data, |el, (name, path, is_dir, size, modified)| {
-                el.tooltip(move |window, cx| {
-                    crate::ui::tooltips::entry_hover_tooltip(
-                        name.clone(),
-                        path.clone(),
-                        is_dir,
-                        size,
-                        modified,
-                        window,
-                        cx,
-                    )
-                })
             })
             .child(
                 div()
@@ -1512,6 +1510,7 @@ impl App {
                     "pane.viewport_body",
                     self.transition_viewport(pane_id, inner),
                 ))
+                .children(tooltip_overlay)
                 .vertical_scrollbar(&base_scroll),
         ))
         .into_any_element()

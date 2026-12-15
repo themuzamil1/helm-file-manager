@@ -279,27 +279,33 @@ pub(super) fn hover_tooltip_overlay(
     pane_id: TabId,
     target: usize,
     data: EntryTooltip,
-) -> gpui::AnyElement {
+    cards: atlas_model::settings::HoverCards,
+) -> Option<gpui::AnyElement> {
     let (name, path, is_dir, size, modified) = data;
-    gpui::div()
-        .id(gpui::SharedString::from(format!(
-            "{scope}-tip-{}-{target}",
-            pane_id.0
-        )))
-        .absolute()
-        .inset_0()
-        .tooltip(move |window, cx| {
-            crate::ui::tooltips::entry_hover_tooltip(
-                name.clone(),
-                path.clone(),
-                is_dir,
-                size,
-                modified,
-                window,
-                cx,
-            )
-        })
-        .into_any_element()
+    if !cards.shows(is_dir) {
+        return None;
+    }
+    Some(
+        gpui::div()
+            .id(gpui::SharedString::from(format!(
+                "{scope}-tip-{}-{target}",
+                pane_id.0
+            )))
+            .absolute()
+            .inset_0()
+            .tooltip(move |window, cx| {
+                crate::ui::tooltips::entry_hover_tooltip(
+                    name.clone(),
+                    path.clone(),
+                    is_dir,
+                    size,
+                    modified,
+                    window,
+                    cx,
+                )
+            })
+            .into_any_element(),
+    )
 }
 
 pub(super) fn should_suppress_loading(location: &Location) -> bool {

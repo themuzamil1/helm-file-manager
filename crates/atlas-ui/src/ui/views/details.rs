@@ -504,9 +504,17 @@ impl App {
                 .map(|(_, entry_idx)| entry_idx);
             // Stable id: the per-row tooltip lives in a sibling overlay so hover
             // changes never reset the body's keyed state (checkbox pop, FLIP).
-            let tooltip_overlay = tooltip_target.zip(details_tooltip).map(|(target, data)| {
-                crate::ui::views::hover_tooltip_overlay("details", pane_id, target, data)
-            });
+            let tooltip_overlay = tooltip_target
+                .zip(details_tooltip)
+                .and_then(|(target, data)| {
+                    crate::ui::views::hover_tooltip_overlay(
+                        "details",
+                        pane_id,
+                        target,
+                        data,
+                        self.state.settings.hover_cards,
+                    )
+                });
 
             div()
                 .id(SharedString::from(format!(

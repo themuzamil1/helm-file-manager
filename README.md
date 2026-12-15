@@ -15,6 +15,9 @@ Helm is a modified version of **Atlas 0.3.0**, first changed on 2026-12-14. Almo
 | **Keeps the right drive** | Opening a search result's folder in a new window could switch to another drive (`F:\clips` became `D:\clips`) and show an empty folder. |
 | **Selects the file you clicked** | The new window or split opens with that file selected. |
 | **Own name and icon** | Atlas's name and logo are not covered by its open-source licence. |
+| **Hover cards your way** | Settings > Files > Hover cards: files only (default), files and folders, or off. The card also follows the pointer now; in Columns, Grid and List view it could show the previous item's name. |
+| **Thin scrollbars** | A thin line at rest that widens when the pointer is on it. |
+| **Details panel remembered** | The preview panel's Details section stays open after a restart (also in Settings > Files). |
 | **No crash uploads** | "Send Crash Report" opens this repo's issue page and the report folder. Nothing is sent by itself. |
 | **Own links** | Source, releases and website links point here. |
 

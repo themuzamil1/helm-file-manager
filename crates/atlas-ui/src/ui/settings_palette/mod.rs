@@ -512,6 +512,15 @@ fn active_variant_id(app: &App, inventory: &IconInventory) -> Option<String> {
         .then(|| format!("{VARIANT_PREFIX}{slug}|{rel}"))
 }
 
+const HOVER_CARDS: [(atlas_model::settings::HoverCards, &str); 3] = [
+    (
+        atlas_model::settings::HoverCards::FilesOnly,
+        "sp_hover_files",
+    ),
+    (atlas_model::settings::HoverCards::All, "sp_hover_all"),
+    (atlas_model::settings::HoverCards::Off, "sp_hover_off"),
+];
+
 const CHAR_ACTIONS: [(CharacterKeyAction, &str, &str); 3] = [
     (CharacterKeyAction::TypeInFilter, "filter", "sp_type_filter"),
     (
@@ -1157,6 +1166,38 @@ pub(crate) static SETTINGS: LazyLock<Vec<SettingDef>> = LazyLock::new(|| {
                 get: |app| app.state.settings.filter_sticky,
                 set: |app, on| app.state.settings.filter_sticky = on,
                 default: Some(|s| s.filter_sticky),
+            },
+        },
+        SettingDef {
+            id: "hover-cards",
+            category: Category::Files,
+            icon: AtlasIcon::CursorClick,
+            title: "sp_hover_cards",
+            desc: Some("sp_hover_cards_desc"),
+            keywords: "hover tooltip card popup info name size pointer mouse",
+            control: Control::Segmented {
+                labels: || HOVER_CARDS.iter().map(|(_, key)| t(key)).collect(),
+                icons: &[],
+                get: |app| HOVER_CARDS.iter().position(|(c, _)| *c == app.state.settings.hover_cards).unwrap_or(0),
+                set: |app, idx| {
+                    if let Some((c, _)) = HOVER_CARDS.get(idx) {
+                        app.state.settings.hover_cards = *c;
+                    }
+                },
+                default: Some(|s| HOVER_CARDS.iter().position(|(c, _)| *c == s.hover_cards).unwrap_or(0)),
+            },
+        },
+        SettingDef {
+            id: "preview-details",
+            category: Category::Files,
+            icon: AtlasIcon::Info,
+            title: "sp_preview_details",
+            desc: Some("sp_preview_details_desc"),
+            keywords: "details detalles info preview inspector panel always siempre",
+            control: Control::Toggle {
+                get: |app| app.state.settings.preview_details_open,
+                set: |app, on| app.state.settings.preview_details_open = on,
+                default: Some(|s| s.preview_details_open),
             },
         },
         SettingDef {

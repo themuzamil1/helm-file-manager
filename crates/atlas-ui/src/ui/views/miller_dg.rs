@@ -1850,6 +1850,7 @@ impl App {
 
         // Hover tooltip for currently hovered row
         let mut hovered_entry: Option<(
+            usize,
             String,
             PathBuf,
             bool,
@@ -1868,6 +1869,8 @@ impl App {
                                 if row_b.contains(&mouse_pos) {
                                     if let Some(e) = ts.miller.columns[ci].entries.get(idx) {
                                         hovered_entry = Some((
+                                            // Unique per column and row.
+                                            (ci << 24) | idx,
                                             e.name.to_string(),
                                             e.path(),
                                             matches!(e.kind(), FileKind::Dir),
@@ -1884,6 +1887,20 @@ impl App {
                 }
             }
         }
+
+        // Helm: one overlay per hovered row, so the card follows the pointer
+        // instead of keeping the first row's text (gpui retargets by element id).
+        let tooltip_overlay = hovered_entry.filter(|_| self.ctx_menu.is_none()).and_then(
+            |(target, name, path, is_dir, size, modified)| {
+                crate::ui::views::hover_tooltip_overlay(
+                    "miller",
+                    pane_id,
+                    target,
+                    (name, path, is_dir, size, modified),
+                    self.state.settings.hover_cards,
+                )
+            },
+        );
 
         let horizontal = window
             .use_keyed_state(
@@ -1952,22 +1969,6 @@ impl App {
             .size_full()
             .overflow_x_scroll()
             .track_scroll(&horizontal)
-            .when_some(
-                hovered_entry.filter(|_| self.ctx_menu.is_none()),
-                |el, (name, path, is_dir, size, modified)| {
-                    el.tooltip(move |window, cx| {
-                        crate::ui::tooltips::entry_hover_tooltip(
-                            name.clone(),
-                            path.clone(),
-                            is_dir,
-                            size,
-                            modified,
-                            window,
-                            cx,
-                        )
-                    })
-                },
-            )
             .child(
                 div()
                     .w(px(total_w))
@@ -1986,6 +1987,7 @@ impl App {
             .min_h(px(0.))
             .on_prepaint_child(pane_bounds_recorder(pane_id, &view))
             .child(body_container)
+            .children(tooltip_overlay)
             .child(reveal_layer)
             // Without it, the first columns were only reachable by trackpad or
             // Shift+wheel once many were open (#72).

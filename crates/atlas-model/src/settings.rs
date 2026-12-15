@@ -27,6 +27,25 @@ pub enum CharacterKeyAction {
     TriggerHotkey,
 }
 
+/// Which items show the name/size card when the pointer rests on them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, Default)]
+pub enum HoverCards {
+    All,
+    #[default]
+    FilesOnly,
+    Off,
+}
+
+impl HoverCards {
+    pub fn shows(self, is_dir: bool) -> bool {
+        match self {
+            Self::All => true,
+            Self::FilesOnly => !is_dir,
+            Self::Off => false,
+        }
+    }
+}
+
 /// Which icon set file rows use. `Auto` keeps the historic behaviour: native
 /// Windows Shell icons only under the "Atlas Windows" themes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, Default)]
@@ -109,6 +128,10 @@ pub struct Settings {
     pub scroll_overscroll: f32,
     pub character_key_action: CharacterKeyAction,
     pub filter_sticky: bool,
+    /// Helm: hover cards on files and folders.
+    pub hover_cards: HoverCards,
+    /// Helm: the preview panel's Details section stays open across restarts.
+    pub preview_details_open: bool,
     #[serde(default = "default_thumbnail_cache_mb")]
     pub thumbnail_cache_mb: usize,
     pub show_hidden: bool,
@@ -304,6 +327,8 @@ impl Default for Settings {
             native_executable_icons: true,
             show_folder_sizes: true,
             filter_sticky: false,
+            hover_cards: HoverCards::FilesOnly,
+            preview_details_open: false,
             thumbnail_cache_mb: default_thumbnail_cache_mb(),
             show_hidden: false,
             show_sidebar: true,

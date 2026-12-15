@@ -1457,3 +1457,10 @@ op_creating_symlinks: Creating symbolic links
 symlink_privilege_error: Creating symbolic links on Windows requires Developer Mode or Administrator privileges.
 ctx_paste_as: Paste as
 ctx_new_tag: New tag...
+sp_hover_cards: "Hover cards"
+sp_hover_cards_desc: "The name and size card that appears when the pointer rests on an item."
+sp_hover_files: "Files only"
+sp_hover_all: "Files and folders"
+sp_hover_off: "Off"
+sp_preview_details: "Show details in the preview panel"
+sp_preview_details_desc: "Keeps the Details section (location, date, type, size) open, also after a restart."

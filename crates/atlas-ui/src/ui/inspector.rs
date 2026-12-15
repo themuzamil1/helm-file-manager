@@ -181,12 +181,12 @@ fn preview_fingerprint(app: &App) -> u64 {
         0u8.hash(&mut hasher);
     }
 
+    app.state.settings.preview_details_open.hash(&mut hasher);
     if let Some(view) = app.preview_view.get(&tab) {
         view.zoom.to_bits().hash(&mut hasher);
         view.pan_x.to_bits().hash(&mut hasher);
         view.pan_y.to_bits().hash(&mut hasher);
         view.expanded.hash(&mut hasher);
-        view.details_open.hash(&mut hasher);
         view.stack_index.hash(&mut hasher);
         view.stack_drag.map(f32::to_bits).hash(&mut hasher);
         view.stack_dx.to_bits().hash(&mut hasher);
@@ -1133,7 +1133,7 @@ impl App {
                                 .ghost()
                                 .map(|b| {
                                     use gpui_component::Selectable as _;
-                                    b.selected(self.preview_view_for_focused().details_open)
+                                    b.selected(self.state.settings.preview_details_open)
                                 })
                                 .tooltip(rust_i18n::t!("inspector_details").to_string())
                                 .child(
@@ -1142,11 +1142,10 @@ impl App {
                                         .text_color(muted),
                                 )
                                 .on_click(cx.listener(|this, _, _, cx| {
-                                    let state = this
-                                        .preview_view
-                                        .entry(this.state.focused_tile)
-                                        .or_default();
-                                    state.details_open = !state.details_open;
+                                    // Helm: remembered across restarts.
+                                    this.state.settings.preview_details_open =
+                                        !this.state.settings.preview_details_open;
+                                    atlas_core::util::config::save_settings(&this.state.settings);
                                     cx.notify();
                                 }))
                                 .map(|button| {
@@ -1159,7 +1158,7 @@ impl App {
                         ),
                 ),
         );
-        if self.preview_view_for_focused().details_open {
+        if self.state.settings.preview_details_open {
             let details = self.render_preview_details(&summary, muted, window, cx);
             panel = panel.child(
                 div()

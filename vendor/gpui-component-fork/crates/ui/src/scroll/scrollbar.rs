@@ -24,6 +24,9 @@ const THUMB_RADIUS: Pixels = px(6. / 2.);
 const THUMB_INSET: Pixels = px(4.);
 
 const THUMB_ACTIVE_WIDTH: Pixels = px(8.);
+// Helm: resting thumb is a hairline; it widens to THUMB_ACTIVE_WIDTH under the pointer.
+const THUMB_REST_WIDTH: Pixels = px(3.);
+const THUMB_REST_RADIUS: Pixels = px(3. / 2.);
 const THUMB_ACTIVE_RADIUS: Pixels = px(8. / 2.);
 const THUMB_ACTIVE_INSET: Pixels = px(4.);
 
@@ -427,7 +430,7 @@ impl Scrollbar {
         let scrollbar_show = self.scrollbar_show.unwrap_or(cx.theme().scrollbar_show);
         let (width, inset, radius) = match scrollbar_show {
             ScrollbarShow::Scrolling => (THUMB_WIDTH, THUMB_INSET, THUMB_RADIUS),
-            _ => (THUMB_ACTIVE_WIDTH, THUMB_ACTIVE_INSET, THUMB_ACTIVE_RADIUS),
+            _ => (THUMB_REST_WIDTH, THUMB_ACTIVE_INSET, THUMB_REST_RADIUS),
         };
 
         (
@@ -444,7 +447,7 @@ impl Scrollbar {
         let scrollbar_show = self.scrollbar_show.unwrap_or(cx.theme().scrollbar_show);
         let (width, inset, radius) = match scrollbar_show {
             ScrollbarShow::Scrolling => (THUMB_WIDTH, THUMB_INSET, THUMB_RADIUS),
-            _ => (THUMB_ACTIVE_WIDTH, THUMB_ACTIVE_INSET, THUMB_ACTIVE_RADIUS),
+            _ => (THUMB_REST_WIDTH, THUMB_ACTIVE_INSET, THUMB_REST_RADIUS),
         };
 
         (
