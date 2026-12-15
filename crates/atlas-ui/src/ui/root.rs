@@ -229,6 +229,7 @@ impl Render for App {
         let frame = crate::perf::next_frame();
         crate::perf::count("render.app");
         crate::icon_theme::set_icon_scale(window.scale_factor());
+        gpui_component::tooltip::set_hints_enabled(self.state.settings.button_hints);
         self.sync_focus_paint(cx);
         crate::perf::frame_summary(frame, || {
             let mut panes = 0;

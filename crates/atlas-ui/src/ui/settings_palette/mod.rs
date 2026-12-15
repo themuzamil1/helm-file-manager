@@ -1188,6 +1188,19 @@ pub(crate) static SETTINGS: LazyLock<Vec<SettingDef>> = LazyLock::new(|| {
             },
         },
         SettingDef {
+            id: "button-hints",
+            category: Category::Files,
+            icon: AtlasIcon::Info,
+            title: "sp_button_hints",
+            desc: Some("sp_button_hints_desc"),
+            keywords: "tooltip hint label button icon popup help ayuda",
+            control: Control::Toggle {
+                get: |app| app.state.settings.button_hints,
+                set: |app, on| app.state.settings.button_hints = on,
+                default: Some(|s| s.button_hints),
+            },
+        },
+        SettingDef {
             id: "preview-details",
             category: Category::Files,
             icon: AtlasIcon::Info,

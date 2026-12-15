@@ -27,6 +27,10 @@ pub enum CharacterKeyAction {
     TriggerHotkey,
 }
 
+fn default_true_hints() -> bool {
+    true
+}
+
 /// Which items show the name/size card when the pointer rests on them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, Default)]
 pub enum HoverCards {
@@ -132,6 +136,9 @@ pub struct Settings {
     pub hover_cards: HoverCards,
     /// Helm: the preview panel's Details section stays open across restarts.
     pub preview_details_open: bool,
+    /// Helm: small hint boxes on buttons and icons.
+    #[serde(default = "default_true_hints")]
+    pub button_hints: bool,
     #[serde(default = "default_thumbnail_cache_mb")]
     pub thumbnail_cache_mb: usize,
     pub show_hidden: bool,
@@ -329,6 +336,7 @@ impl Default for Settings {
             filter_sticky: false,
             hover_cards: HoverCards::FilesOnly,
             preview_details_open: false,
+            button_hints: true,
             thumbnail_cache_mb: default_thumbnail_cache_mb(),
             show_hidden: false,
             show_sidebar: true,

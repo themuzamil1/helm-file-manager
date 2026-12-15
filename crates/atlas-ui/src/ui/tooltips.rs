@@ -126,6 +126,7 @@ pub(crate) fn entry_hover_tooltip(
 
         col.child(rows)
     })
+    .essential()
     .build(window, cx);
     cx.new(|cx| EntryHoverTooltip::new(content, window, cx))
         .into()

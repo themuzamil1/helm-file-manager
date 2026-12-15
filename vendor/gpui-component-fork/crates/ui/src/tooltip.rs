@@ -16,6 +16,15 @@ use crate::{
     text::Text,
 };
 
+// Helm: app-wide switch for button hints. Tooltips marked `essential` (file
+// hover cards) are not affected.
+static HINTS_ENABLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+/// Show or hide every non-essential tooltip.
+pub fn set_hints_enabled(enabled: bool) {
+    HINTS_ENABLED.store(enabled, std::sync::atomic::Ordering::Relaxed);
+}
+
 pub(crate) fn init(_cx: &mut App) {
     // No app-level init needed — TooltipOverlay is per-window via Root.
 }
@@ -34,9 +43,16 @@ pub struct Tooltip {
     content: TooltipContext,
     key_binding: Option<Kbd>,
     action: Option<(Box<dyn Action>, Option<SharedString>)>,
+    essential: bool,
 }
 
 impl Tooltip {
+    /// Keep this tooltip even when button hints are switched off.
+    pub fn essential(mut self) -> Self {
+        self.essential = true;
+        self
+    }
+
     /// Immediately dismiss the managed tooltip for this window, including any
     /// pending show or grace-period task.
     pub fn dismiss(window: &mut Window, cx: &mut App) {
@@ -52,6 +68,7 @@ impl Tooltip {
             content: TooltipContext::Text(text.into()),
             key_binding: None,
             action: None,
+            essential: false,
         }
     }
 
@@ -65,6 +82,7 @@ impl Tooltip {
             style: StyleRefinement::default(),
             key_binding: None,
             action: None,
+            essential: false,
             content: TooltipContext::Element(Box::new(move |window, cx| {
                 builder(window, cx).into_any_element()
             })),
@@ -97,6 +115,9 @@ impl Styled for Tooltip {
 }
 impl Render for Tooltip {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if !self.essential && !HINTS_ENABLED.load(std::sync::atomic::Ordering::Relaxed) {
+            return div();
+        }
         let key_binding = if let Some(key_binding) = &self.key_binding {
             Some(key_binding.clone())
         } else {

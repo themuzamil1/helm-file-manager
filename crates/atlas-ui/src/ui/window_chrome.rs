@@ -11,7 +11,7 @@ use gpui::ColorExt as _;
 use gpui::{
     div, px, AnyElement, Bounds, Context, Hsla, MouseButton, Pixels, Window, WindowControlArea,
 };
-use gpui_component::{h_flex, tooltip::Tooltip, ActiveTheme, InteractiveElementExt};
+use gpui_component::{h_flex, ActiveTheme, InteractiveElementExt};
 
 const CONTROL_SIZE: f32 = 28.0;
 const GAP: f32 = 4.0;
@@ -219,7 +219,6 @@ pub(crate) fn drag_region(height: Pixels) -> impl IntoElement {
     thread_local! {
         static CAPTION_DRAG_ARMED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     }
-    let hint = rust_i18n::t!("window_drag_hint").to_string();
     div()
         .id("window-drag-region")
         .absolute()
@@ -246,7 +245,7 @@ pub(crate) fn drag_region(height: Pixels) -> impl IntoElement {
         .when(!cfg!(windows), |s| {
             s.on_double_click(|_, window, _| window.titlebar_double_click())
         })
-        .tooltip(move |window, cx| Tooltip::new(hint.clone()).build(window, cx))
+    // Helm: no "Drag to move the window" hint; the title bar is self-evident.
 }
 
 pub(crate) fn corner_titlebar(
@@ -288,7 +287,8 @@ fn control(action: Control, maximized: bool, foreground: Hsla, hover: Hsla) -> i
         ),
         Control::Close => ("wc-close", WindowControlArea::Close, "window_close"),
     };
-    let label = rust_i18n::t!(label).to_string();
+    // Helm: no Minimize/Maximize/Close hints; the glyphs are standard.
+    let _ = label;
     // Caption glyphs use the Windows icon font rather than heavier toolbar SVGs.
     #[cfg(windows)]
     let symbol = div()
@@ -344,7 +344,6 @@ fn control(action: Control, maximized: bool, foreground: Hsla, hover: Hsla) -> i
                 }
             })
         })
-        .tooltip(move |window, cx| Tooltip::new(label.clone()).build(window, cx))
         .child(symbol)
 }
 
