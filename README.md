@@ -20,8 +20,10 @@ Helm is a modified version of **Atlas 0.3.0**, first changed on 2026-12-14. Almo
 | **Details panel remembered** | The preview panel's Details section stays open after a restart (also in Settings > Files). |
 | **Video and audio in the preview** | Press Play on a video or audio file in the preview panel; click the bar to jump. |
 | **"Show only" filter** | Funnel button in the bottom bar: show only some kinds (Images, Videos…) or extensions (.md, .txt…). Folders stay visible. Works in every view. |
+| **Search that shows you things** | In the search bar (Alt+W) the preview panel follows the highlighted result; chips filter to Folders, Files, Images, Videos, Audio or Documents; Hide clutter drops system, cache and backup folders. |
+| **Video controls** | Click the video to play or pause; mute and volume are remembered. |
 | **Your own sidebar sections** | Right-click a section title, or Settings > Layout > Sidebar sections: new section, rename, reorder, hide. |
-| **Drag from Columns** | Press on a file name and move to drag it; press after the name to draw a selection box. |
+| **Drag from Columns** | Press on a file name and move to drag it; Ctrl + press and move (or press after the name) draws a selection box. |
 | **Fewer hints** | No window-frame hints; Settings > Files > Button hints turns the rest off. Recent folders can be removed one by one. |
 | **No license menu** | Activate license and Atlas Premium are gone from the menu. |
 | **No crash uploads** | "Send Crash Report" opens this repo's issue page and the report folder. Nothing is sent by itself. |

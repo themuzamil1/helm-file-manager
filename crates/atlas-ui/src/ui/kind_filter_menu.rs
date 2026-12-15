@@ -7,10 +7,11 @@ use crate::ui::icons::{theme_icon, AtlasIcon};
 use atlas_model::file_entry::{file_category, FileEntry, FileKind};
 use atlas_model::pane::TabId;
 use gpui::prelude::*;
-use gpui::{div, px, AnyElement, App as GpuiApp, Entity, Hsla, MouseButton, SharedString, Window};
+use gpui::ColorExt as _;
+use gpui::{div, px, AnyElement, App as GpuiApp, Entity, Hsla, SharedString, Window};
 use gpui_component::button::{Button, ButtonVariants as _};
 use gpui_component::menu::{DropdownMenu as _, PopupMenuItem};
-use gpui_component::{h_flex, v_flex, ActiveTheme as _, Sizable as _};
+use gpui_component::{h_flex, ActiveTheme as _, Sizable as _};
 use std::collections::HashMap;
 
 /// At most this many extensions are listed (the most common ones).
@@ -71,47 +72,6 @@ fn toggle(view: &Entity<App>, pane: TabId, key: Option<String>, cx: &mut GpuiApp
     });
 }
 
-fn row(
-    id: String,
-    label: String,
-    count: Option<usize>,
-    checked: bool,
-    on_click: impl Fn(&mut Window, &mut GpuiApp) + 'static,
-    colors: (Hsla, Hsla, Hsla, Hsla),
-) -> AnyElement {
-    let (fg, muted, hover, accent) = colors;
-    h_flex()
-        .id(SharedString::from(id))
-        .w_full()
-        .h(px(24.))
-        .px_2()
-        .gap_2()
-        .items_center()
-        .rounded_md()
-        .cursor_pointer()
-        .hover(move |s| s.bg(hover))
-        .child(
-            div()
-                .w(px(14.))
-                .text_xs()
-                .text_color(accent)
-                .child(if checked { "✓" } else { "" }),
-        )
-        .child(
-            div()
-                .flex_1()
-                .text_xs()
-                .text_color(if checked { fg } else { muted })
-                .child(label),
-        )
-        .children(count.map(|n| div().text_xs().text_color(muted).child(n.to_string())))
-        .on_mouse_down(MouseButton::Left, move |_, window, cx| {
-            cx.stop_propagation();
-            on_click(window, cx);
-        })
-        .into_any_element()
-}
-
 pub(crate) fn kind_filter_button(
     view: Entity<App>,
     pane: TabId,
@@ -130,81 +90,110 @@ pub(crate) fn kind_filter_button(
             if active { accent } else { controls.foreground },
             windows_theme,
         ))
-        .tooltip(rust_i18n::t!("kind_filter_title").to_string())
-        .dropdown_menu_with_anchor(gpui::Anchor::BottomRight, move |menu, _window, _cx| {
+        .dropdown_menu_with_anchor(gpui::Anchor::BottomRight, move |menu, _window, cx| {
             let view = menu_view.clone();
-            menu.item(PopupMenuItem::element(move |_: &mut Window, cx| {
-                let colors = (
-                    cx.theme().foreground,
-                    cx.theme().muted_foreground,
-                    controls.hover,
-                    accent,
-                );
+            let (muted, accent, any_selected, (kinds, exts)) = {
                 let app = view.read(cx);
-                let selected = app
-                    .state
-                    .tab_states
-                    .get(&pane)
-                    .map(|ts| ts.kind_filter.clone())
-                    .unwrap_or_default();
-                let (kinds, exts) = options(app, pane);
-                let mut list = v_flex().w(px(220.)).gap_0p5().p_1();
-                let heading = |text: String| {
-                    div()
-                        .px_2()
-                        .pt_1()
-                        .text_xs()
-                        .font_weight(gpui::FontWeight::SEMIBOLD)
-                        .text_color(colors.1)
-                        .child(text)
-                };
-                if kinds.is_empty() {
-                    list = list.child(heading(rust_i18n::t!("kind_filter_empty").to_string()));
-                }
-                if !kinds.is_empty() {
-                    list = list.child(heading(rust_i18n::t!("kind_filter_kinds").to_string()));
-                }
-                for (key, label, count) in kinds {
-                    let checked = selected.contains(&key);
-                    let (v, k) = (view.clone(), key.clone());
-                    list = list.child(row(
-                        format!("kf-{}-{key}", pane.0),
-                        label,
-                        Some(count),
-                        checked,
-                        move |_, cx| toggle(&v, pane, Some(k.clone()), cx),
-                        colors,
-                    ));
-                }
-                if !exts.is_empty() {
-                    list = list.child(heading(rust_i18n::t!("kind_filter_extensions").to_string()));
-                }
-                for (ext, count) in exts {
-                    let key = format!("ext:{ext}");
-                    let checked = selected.contains(&key);
-                    let v = view.clone();
-                    list = list.child(row(
-                        format!("kf-{}-{key}", pane.0),
-                        format!(".{ext}"),
-                        Some(count),
-                        checked,
-                        move |_, cx| toggle(&v, pane, Some(key.clone()), cx),
-                        colors,
-                    ));
-                }
-                if !selected.is_empty() {
-                    let v = view.clone();
-                    list = list.child(row(
-                        format!("kf-{}-clear", pane.0),
-                        rust_i18n::t!("kind_filter_clear").to_string(),
-                        None,
-                        false,
-                        move |_, cx| toggle(&v, pane, None, cx),
-                        colors,
-                    ));
-                }
-                list
-            }))
+                (
+                    cx.theme().muted_foreground,
+                    accent,
+                    app.state
+                        .tab_states
+                        .get(&pane)
+                        .is_some_and(|ts| !ts.kind_filter.is_empty()),
+                    options(app, pane),
+                )
+            };
+            // Rows toggle without closing the menu, so several can be ticked;
+            // the check mark reads the live filter on every frame.
+            let option = |key: String, label: String, count: usize| {
+                let v = view.clone();
+                let toggle_view = view.clone();
+                PopupMenuItem::element(move |_: &mut Window, cx| {
+                    let checked = v
+                        .read(cx)
+                        .state
+                        .tab_states
+                        .get(&pane)
+                        .is_some_and(|ts| ts.kind_filter.contains(&key));
+                    let key = key.clone();
+                    let toggle_view = toggle_view.clone();
+                    h_flex()
+                        .id(SharedString::from(format!("kf-{}-{key}", pane.0)))
+                        .w(px(190.))
+                        .gap_2()
+                        .child(div().w(px(12.)).text_color(accent).child(if checked {
+                            "✓"
+                        } else {
+                            ""
+                        }))
+                        .child(div().flex_1().child(label.clone()))
+                        .child(div().text_color(muted).child(count.to_string()))
+                        .on_mouse_down(gpui::MouseButton::Left, move |_, _, cx| {
+                            cx.stop_propagation();
+                            toggle(&toggle_view, pane, Some(key.clone()), cx);
+                        })
+                })
+            };
+            let mut menu = menu;
+            // Always the first row; it reads the live filter, so it lights up
+            // as soon as anything is ticked while the menu is open.
+            {
+                let v = view.clone();
+                let clear_view = view.clone();
+                menu = menu
+                    .item(PopupMenuItem::element(move |_: &mut Window, cx| {
+                        let active = v
+                            .read(cx)
+                            .state
+                            .tab_states
+                            .get(&pane)
+                            .is_some_and(|ts| !ts.kind_filter.is_empty());
+                        let clear_view = clear_view.clone();
+                        h_flex()
+                            .id(SharedString::from(format!("kf-{}-show-all", pane.0)))
+                            .w(px(190.))
+                            .gap_2()
+                            .px_1()
+                            .py(px(2.))
+                            .rounded(px(6.))
+                            .when(active, |row| {
+                                row.bg(accent.opacity(0.16))
+                                    .text_color(accent)
+                                    .font_weight(gpui::FontWeight::SEMIBOLD)
+                            })
+                            .when(!active, |row| row.text_color(muted))
+                            .child(div().w(px(12.)).child(if active { "✕" } else { "✓" }))
+                            .child(if active {
+                                rust_i18n::t!("kind_filter_clear").to_string()
+                            } else {
+                                rust_i18n::t!("kind_filter_all_shown").to_string()
+                            })
+                            .on_mouse_down(gpui::MouseButton::Left, move |_, _, cx| {
+                                cx.stop_propagation();
+                                toggle(&clear_view, pane, None, cx);
+                            })
+                    }))
+                    .separator();
+            }
+            let _ = any_selected;
+            if kinds.is_empty() {
+                menu = menu.label(rust_i18n::t!("kind_filter_empty").to_string());
+            } else {
+                menu = menu.label(rust_i18n::t!("kind_filter_kinds").to_string());
+            }
+            for (key, label, count) in kinds {
+                menu = menu.item(option(key, label, count));
+            }
+            if !exts.is_empty() {
+                menu = menu
+                    .separator()
+                    .label(rust_i18n::t!("kind_filter_extensions").to_string());
+            }
+            for (ext, count) in exts {
+                menu = menu.item(option(format!("ext:{ext}"), format!(".{ext}"), count));
+            }
+            menu
         })
         .into_any_element()
 }

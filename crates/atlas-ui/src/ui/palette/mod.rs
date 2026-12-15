@@ -38,8 +38,114 @@ pub(crate) struct PaletteSpec {
     /// Extra controls rendered to the right of the search input (e.g. the goto
     /// bar's "Contenido" pill).
     pub search_buttons: Vec<AnyElement>,
+    /// Helm: a row under the search box (the goto bar's filter chips).
+    pub toolbar: Option<AnyElement>,
     pub footer: FooterSpec,
     pub empty_text: SharedString,
+}
+
+/// Helm: the goto bar's "show only" chip.
+#[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
+pub(crate) enum GotoKind {
+    #[default]
+    All,
+    Folders,
+    Files,
+    Images,
+    Videos,
+    Audio,
+    Documents,
+}
+
+impl GotoKind {
+    pub(crate) const ALL: [Self; 7] = [
+        Self::All,
+        Self::Folders,
+        Self::Files,
+        Self::Images,
+        Self::Videos,
+        Self::Audio,
+        Self::Documents,
+    ];
+
+    pub(crate) fn label(self) -> String {
+        rust_i18n::t!(match self {
+            Self::All => "goto_kind_all",
+            Self::Folders => "goto_kind_folders",
+            Self::Files => "goto_kind_files",
+            Self::Images => "goto_kind_images",
+            Self::Videos => "goto_kind_videos",
+            Self::Audio => "goto_kind_audio",
+            Self::Documents => "goto_kind_documents",
+        })
+        .into_owned()
+    }
+
+    pub(crate) fn matches(self, path: &std::path::Path, is_dir: bool) -> bool {
+        let category = || {
+            let ext = path
+                .extension()
+                .map(|e| e.to_string_lossy().to_ascii_lowercase());
+            atlas_model::file_entry::file_category(
+                &atlas_model::file_entry::FileKind::File,
+                ext.as_deref(),
+            )
+        };
+        match self {
+            Self::All => true,
+            Self::Folders => is_dir,
+            Self::Files => !is_dir,
+            Self::Images => !is_dir && category() == "file_kind_image",
+            Self::Videos => !is_dir && category() == "file_kind_video",
+            Self::Audio => !is_dir && category() == "file_kind_audio",
+            Self::Documents => {
+                !is_dir
+                    && matches!(
+                        category(),
+                        "file_kind_document" | "file_kind_spreadsheet" | "file_kind_presentation"
+                    )
+            }
+        }
+    }
+}
+
+/// Helm: folders that only add noise to search results (system, developer
+/// caches, backups). Any path component matching hides the result.
+pub(crate) fn is_search_clutter(path: &std::path::Path) -> bool {
+    path.components().any(|part| {
+        let name = part.as_os_str().to_string_lossy().to_lowercase();
+        matches!(
+            name.as_str(),
+            "windows"
+                | "program files"
+                | "program files (x86)"
+                | "programdata"
+                | "appdata"
+                | "$recycle.bin"
+                | "system volume information"
+                | "node_modules"
+                | ".git"
+                | "target"
+                | "__pycache__"
+                | ".venv"
+                | "venv"
+                | "site-packages"
+                | ".cache"
+                | "cache"
+                | "caches"
+                | "devcaches"
+                | ".gradle"
+                | ".cargo"
+                | ".rustup"
+                | ".npm"
+                | ".nuget"
+                | ".pub-cache"
+                | "flutter"
+                | "backup"
+                | "backups"
+        ) || name.ends_with("-backup")
+            || name.ends_with("_backup")
+    })
 }
 
 /// A titled, optionally collapsible group of items. `title: None` renders a

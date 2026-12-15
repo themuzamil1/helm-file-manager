@@ -111,14 +111,15 @@ impl App {
         if self.state.ext.show_manager {
             return Some(OverlayClaim::ExtManager);
         }
+        // Helm: the name popup opens above Settings (Sidebar sections page).
+        if o.renaming_profile {
+            return Some(OverlayClaim::RenamingProfile);
+        }
         if o.show_settings || o.show_guide {
             return Some(OverlayClaim::Settings);
         }
         if self.state.batch_rename.is_some() && self.rename_edit.is_none() {
             return Some(OverlayClaim::BatchRename);
-        }
-        if o.renaming_profile {
-            return Some(OverlayClaim::RenamingProfile);
         }
         if o.show_getting_started {
             return Some(OverlayClaim::GettingStarted);
@@ -197,7 +198,9 @@ impl App {
             }
         } else {
             let root = self.focus_handle.clone();
-            if !root.is_focused(window) {
+            // Helm: leave focus with a menu or popup open inside the window
+            // (bottom-bar dropdowns), so Escape and arrow keys reach it.
+            if !root.contains_focused(window, cx) {
                 window.focus(&root, cx);
             }
         }

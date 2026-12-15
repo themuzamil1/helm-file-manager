@@ -1803,6 +1803,10 @@ impl App {
         });
         #[cfg(not(windows))]
         let media_layer: Option<AnyElement> = None;
+        #[cfg(windows)]
+        let stage_toggle = video_path.clone();
+        #[cfg(not(windows))]
+        let stage_toggle: Option<PathBuf> = None;
         let state = self.preview_view_for_focused();
         let geometry = state
             .viewport
@@ -1938,6 +1942,32 @@ impl App {
             ))
             .when(!video_playing, |stage| stage.child(pill))
             .children(media_layer)
+            // Helm: a click on the video (press and release in one spot, not a
+            // pan) plays or pauses it. The canvas takes the press itself, so the
+            // press is noted in the capture phase.
+            .when_some(stage_toggle, |stage, path| {
+                let press = self.media_press.clone();
+                let release = self.media_press.clone();
+                stage
+                    .capture_any_mouse_down(move |ev, _, _| {
+                        if ev.button == MouseButton::Left && ev.click_count == 1 {
+                            press.set(Some(ev.position));
+                        }
+                    })
+                    .on_mouse_up(
+                        MouseButton::Left,
+                        cx.listener(move |this, ev: &gpui::MouseUpEvent, _, cx| {
+                            let Some(start) = release.take() else {
+                                return;
+                            };
+                            let dx = f32::from(ev.position.x - start.x);
+                            let dy = f32::from(ev.position.y - start.y);
+                            if dx * dx + dy * dy <= 16.0 {
+                                this.toggle_media_at(path.clone(), cx);
+                            }
+                        }),
+                    )
+            })
             .into_any_element()
     }
 
@@ -1985,7 +2015,9 @@ impl App {
                 .px_2()
                 .truncate()
                 .text_color(color)
-                .child(text)
+                // Helm: a cell is one line; line breaks inside it would spill
+                // over the rows below.
+                .child(text.replace(['\r', '\n', '\t'], " "))
         };
         let mut table = v_flex().w(px(total_w)).text_xs();
         if !headers.is_empty() {

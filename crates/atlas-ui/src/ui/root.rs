@@ -230,6 +230,11 @@ impl Render for App {
         crate::perf::count("render.app");
         crate::icon_theme::set_icon_scale(window.scale_factor());
         gpui_component::tooltip::set_hints_enabled(self.state.settings.button_hints);
+        // Helm: the search-result preview ends with the search bar.
+        if !self.state.overlay.show_goto_bar && self.state.preview_override.is_some() {
+            self.state.preview_override = None;
+            self.sync_active_preview_gpui();
+        }
         self.sync_focus_paint(cx);
         crate::perf::frame_summary(frame, || {
             let mut panes = 0;

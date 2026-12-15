@@ -121,6 +121,12 @@ pub struct App {
     pub(crate) media_frame: Option<std::sync::Arc<gpui::RenderImage>>,
     #[cfg(windows)]
     pub(crate) media_bar_bounds: std::rc::Rc<std::cell::Cell<Option<gpui::Bounds<gpui::Pixels>>>>,
+    /// Helm: where a click on the playing video started (click-to-pause).
+    #[cfg(windows)]
+    pub(crate) media_press: std::rc::Rc<std::cell::Cell<Option<gpui::Point<gpui::Pixels>>>>,
+    #[cfg(windows)]
+    pub(crate) media_volume_bounds:
+        std::rc::Rc<std::cell::Cell<Option<gpui::Bounds<gpui::Pixels>>>>,
     // Phase5: decoded multi-selection thumbnail textures per tab.
     pub(crate) multi_textures: HashMap<TileId, Vec<(PathBuf, std::sync::Arc<gpui::RenderImage>)>>,
     /// Orbiting media thumbnails of the folder preview (own entity: spins without re-rendering App).
@@ -360,6 +366,10 @@ pub struct App {
     /// Native input backing create/rename tag.
     pub(crate) create_tag_input: Option<Entity<InputState>>,
     pub(crate) renaming_profile_idx: Option<usize>,
+    /// Helm: the goto bar's "show only" chip.
+    pub(crate) goto_kind: crate::ui::palette::GotoKind,
+    /// Helm: the Recent folder that was right-clicked (adds "Remove from Recent").
+    pub(crate) ctx_from_recent: Option<PathBuf>,
     /// Helm: sidebar section being named in the rename popup.
     pub(crate) naming_section: Option<usize>,
     pub(crate) settings_input: Option<Entity<InputState>>,

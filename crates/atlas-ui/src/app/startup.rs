@@ -877,6 +877,10 @@ impl App {
             media_frame: None,
             #[cfg(windows)]
             media_bar_bounds: Default::default(),
+            #[cfg(windows)]
+            media_volume_bounds: Default::default(),
+            #[cfg(windows)]
+            media_press: Default::default(),
             multi_textures: HashMap::new(),
             dir_ring: None,
             tree_rows_cache: HashMap::new(),
@@ -976,6 +980,8 @@ impl App {
             create_tag_input: None,
             renaming_profile_idx: None,
             naming_section: None,
+            ctx_from_recent: None,
+            goto_kind: Default::default(),
             settings_input: None,
             theme_editor: None,
             theme_fork_error: None,

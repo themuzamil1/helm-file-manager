@@ -680,8 +680,18 @@ impl App {
                 _ => false,
             };
         let selected_click = selected_click || item_drag;
+        // Helm: in Columns, Ctrl + press on a file and move = an additive
+        // selection box from that file. Ctrl-click without moving still toggles.
+        let ctrl_sweep = ctrl
+            && !shift
+            && matches!(
+                (target, entry_idx),
+                (RubberTarget::MillerColumn(..), Some(_))
+            );
         if click_count < 2
-            && ((!selected && (entry_idx.is_none() || (!shift && !ctrl))) || selected_click)
+            && ((!selected && (entry_idx.is_none() || (!shift && !ctrl)))
+                || selected_click
+                || ctrl_sweep)
         {
             match target {
                 RubberTarget::Pane(pane) => self.begin_rubber(pane, pos, shift || ctrl),

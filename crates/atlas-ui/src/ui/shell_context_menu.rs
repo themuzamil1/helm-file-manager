@@ -240,6 +240,8 @@ enum AtlasCmd {
     OpenTerminal,
     Refresh,
     SelectAll,
+    /// Helm: shown when the menu was opened on a Recent folder.
+    RemoveFromRecent,
 }
 
 impl AtlasCmd {
@@ -265,6 +267,7 @@ impl AtlasCmd {
             Self::OpenTerminal => rust_i18n::t!("cmd_files_open_terminal_title").to_string(),
             Self::Refresh => rust_i18n::t!("cmd_nav_refresh_title").to_string(),
             Self::SelectAll => rust_i18n::t!("root_select_all").to_string(),
+            Self::RemoveFromRecent => rust_i18n::t!("sidebar_remove_from_recent").to_string(),
             Self::Cut => rust_i18n::t!("root_cut").to_string(),
             Self::Paste => rust_i18n::t!("root_paste").to_string(),
             #[cfg(any(windows, target_os = "linux"))]
@@ -305,6 +308,7 @@ impl AtlasCmd {
             Self::OpenTerminal => Some(AtlasIcon::Lightning),
             Self::Refresh => Some(AtlasIcon::ArrowClockwise),
             Self::SelectAll => Some(AtlasIcon::SelectionAll),
+            Self::RemoveFromRecent => Some(AtlasIcon::X),
         }
     }
 
@@ -334,6 +338,7 @@ impl AtlasCmd {
             Self::DeletePerm => "files.delete",
             Self::Refresh => "nav.refresh",
             Self::SelectAll => "edit.select-all",
+            Self::RemoveFromRecent => "recent.remove",
             Self::Restore => "recycle.restore",
             Self::Properties => "files.properties",
             Self::NewFolder => "files.create-folder",
@@ -818,6 +823,7 @@ impl App {
 
     /// Close the menu, dismissing the worker's COM objects (Windows).
     pub(crate) fn close_ctx_menu(&mut self, cx: &mut Context<Self>) {
+        self.ctx_from_recent = None;
         if self.ctx_menu.is_some() {
             self.cancel_command_shortcut_capture();
         }
@@ -1101,6 +1107,12 @@ impl App {
         }
         if volume_root && !drive_root {
             atlas_items.push((AtlasCmd::DiskCleanup, false));
+        }
+        if !state.background
+            && state.paths.len() == 1
+            && self.ctx_from_recent.as_ref() == state.paths.first()
+        {
+            atlas_items.insert(0, (AtlasCmd::RemoveFromRecent, true));
         }
 
         let show_tags_group = !state.background
@@ -2752,6 +2764,11 @@ impl App {
         let menu_anchor = self.ctx_menu.as_ref().map(|m| m.anchor);
         self.close_ctx_menu(cx);
         match cmd {
+            AtlasCmd::RemoveFromRecent => {
+                if let [path] = menu_paths.as_slice() {
+                    self.process_actions(vec![Action::RemoveRecentFolder(path.clone())]);
+                }
+            }
             AtlasCmd::DiskCleanup => {
                 if let [path] = menu_paths.as_slice() {
                     self.open_disk_cleanup(path.clone(), cx);

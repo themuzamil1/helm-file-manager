@@ -3831,12 +3831,21 @@ fn render_section_body(
                 let group = SharedString::from(format!("recent-row-{}", path.display()));
                 let remove_app = app.clone();
                 let remove_path = path.clone();
+                let flag_app = app.clone();
+                let flag_path = path.clone();
                 let content = div()
                     .id(SharedString::from(format!(
                         "recent-wrap-{}",
                         path.display()
                     )))
                     .group(group.clone())
+                    // Before the row opens its menu: mark it as a Recent folder.
+                    .capture_any_mouse_down(move |ev, _window, cx| {
+                        if ev.button == MouseButton::Right {
+                            let path = flag_path.clone();
+                            flag_app.update(cx, |this, _| this.ctx_from_recent = Some(path));
+                        }
+                    })
                     .relative()
                     .w_full()
                     .child(nav_row(

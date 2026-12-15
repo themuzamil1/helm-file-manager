@@ -147,6 +147,8 @@ phosphor_icons!(
     "minus",
     "play-fill",
     "pause-fill",
+    "speaker-high-fill",
+    "speaker-x-fill",
     "square",
     "arrow-left",
     "arrow-right",

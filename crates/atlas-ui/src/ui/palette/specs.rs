@@ -11,8 +11,8 @@ use atlas_core::search::navigation::{filename_match_quality, match_path_tokens, 
 use atlas_model::pane::PaneId;
 use atlas_model::settings::ViewMode;
 use gpui::prelude::*;
-use gpui::{div, px, AnyElement, Context, MouseButton};
-use gpui_component::ActiveTheme;
+use gpui::{div, px, AnyElement, Context, MouseButton, SharedString};
+use gpui_component::{h_flex, ActiveTheme};
 use std::path::PathBuf;
 
 /// How many local matches to include in each query's snapshot.
@@ -1102,7 +1102,12 @@ impl App {
             // tinted for scanability.
             let mut folders: Vec<PaletteItem> = Vec::new();
             let mut files: Vec<PaletteItem> = Vec::new();
-            for entry in &entries {
+            let kind = self.goto_kind;
+            let hide_clutter = self.state.settings.search_hide_clutter;
+            for entry in entries.iter().filter(|entry| {
+                kind.matches(&entry.path, entry.is_dir)
+                    && !(hide_clutter && super::is_search_clutter(&entry.path))
+            }) {
                 let bucket = if entry.is_dir {
                     &mut folders
                 } else {
@@ -1282,6 +1287,7 @@ impl App {
             sections,
             search_prefix,
             search_buttons: vec![self.content_toggle_pill(content_mode, cx)],
+            toolbar: Some(self.goto_filter_chips(cx)),
             footer: FooterSpec::Hints(vec![
                 FooterHint {
                     keys: vec![ShortcutHint::Label("Enter".into())],
@@ -1541,6 +1547,76 @@ impl App {
     /// The "search in content" pill at the right of the goto search row.
     /// Toggles the active profile's `search_in_content`, persists it, and
     /// restarts the search so the results switch modes immediately.
+    /// Helm: "show only" chips and the Hide clutter toggle under the search box.
+    fn goto_filter_chips(&mut self, cx: &mut Context<Self>) -> AnyElement {
+        let (accent, accent_fg, border, muted) = {
+            let t = cx.theme();
+            (t.accent, t.accent_foreground, t.border, t.muted_foreground)
+        };
+        let chip = |id: String, label: String, active: bool| {
+            div()
+                .id(SharedString::from(id))
+                .px_2()
+                .py(px(2.))
+                .rounded_md()
+                .border_1()
+                .border_color(if active { accent } else { border })
+                .when(active, |s| s.bg(accent).text_color(accent_fg))
+                .when(!active, |s| s.text_color(muted))
+                .cursor_pointer()
+                .text_xs()
+                .child(label)
+        };
+        let mut row = h_flex()
+            .w_full()
+            .flex_shrink_0()
+            .flex_wrap()
+            .gap_1()
+            .px_3()
+            .py_1p5()
+            .items_center()
+            .border_b_1()
+            .border_color(border);
+        for kind in super::GotoKind::ALL {
+            let view = cx.entity();
+            row = row.child(
+                chip(
+                    format!("goto-kind-{kind:?}"),
+                    kind.label(),
+                    self.goto_kind == kind,
+                )
+                .on_mouse_down(MouseButton::Left, move |_ev, _w, cx| {
+                    cx.stop_propagation();
+                    view.update(cx, |this, cx| {
+                        this.goto_kind = kind;
+                        this.state.overlay.goto_state.selected_idx = 0;
+                        cx.notify();
+                    });
+                }),
+            );
+        }
+        let view = cx.entity();
+        row.child(div().flex_1())
+            .child(
+                chip(
+                    "goto-hide-clutter".into(),
+                    rust_i18n::t!("goto_hide_clutter").into_owned(),
+                    self.state.settings.search_hide_clutter,
+                )
+                .on_mouse_down(MouseButton::Left, move |_ev, _w, cx| {
+                    cx.stop_propagation();
+                    view.update(cx, |this, cx| {
+                        this.state.settings.search_hide_clutter =
+                            !this.state.settings.search_hide_clutter;
+                        atlas_core::util::config::save_settings(&this.state.settings);
+                        this.state.overlay.goto_state.selected_idx = 0;
+                        cx.notify();
+                    });
+                }),
+            )
+            .into_any_element()
+    }
+
     fn content_toggle_pill(&mut self, active: bool, cx: &mut Context<Self>) -> AnyElement {
         let (accent, accent_fg, border, muted) = {
             let t = cx.theme();
@@ -1606,6 +1682,7 @@ impl App {
             sections: vec![PaletteSection::flat(items)],
             search_prefix: None,
             search_buttons: Vec::new(),
+            toolbar: None,
             footer: FooterSpec::Default,
             empty_text: rust_i18n::t!("palette_no_results").into(),
         }
@@ -1696,6 +1773,7 @@ impl App {
             sections,
             search_prefix: None,
             search_buttons: Vec::new(),
+            toolbar: None,
             footer: FooterSpec::Default,
             empty_text: rust_i18n::t!("palette_no_results").into(),
         }

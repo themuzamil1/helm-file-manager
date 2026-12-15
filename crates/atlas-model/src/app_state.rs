@@ -375,6 +375,9 @@ pub struct AppState {
     pub profiles: ProfileManager,
     pub profile_ui: ProfileUiState,
     pub sidebar_drop_zone: Vec<StagedDrop>,
+    /// Helm: while the search bar is open, the highlighted result is previewed
+    /// instead of the selection.
+    pub preview_override: Option<PathBuf>,
     pub tag_cache: crate::tag_cache::TagCache,
     pub ext: crate::ext_state::ExtState,
     #[cfg(feature = "provider-host")]
@@ -441,6 +444,9 @@ impl AppState {
         use crate::preview_cache::{MultiPreviewKey, PreviewRequest, MULTI_PREVIEW_LIMIT};
 
         let tab = self.focused_tile;
+        if let Some(path) = &self.preview_override {
+            return Some(PreviewRequest::Single(path.clone()));
+        }
         let (view, folder) = match self.pane_tree.tiles.get(tab) {
             Some(Tile::Pane(p)) => (
                 p.view_mode.clone(),
@@ -661,6 +667,7 @@ impl AppState {
             profiles: ProfileManager::default(),
             profile_ui: ProfileUiState::default(),
             sidebar_drop_zone: Vec::new(),
+            preview_override: None,
             drag_pending: false,
             tag_cache: crate::tag_cache::TagCache::default(),
             ext: crate::ext_state::ExtState::default(),

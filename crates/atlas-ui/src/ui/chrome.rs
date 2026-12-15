@@ -1275,9 +1275,6 @@ impl App {
                     this.activate_tab(pane_id);
                 });
             })
-            .tooltip(move |window, cx| {
-                gpui_component::tooltip::Tooltip::new(summary.clone()).build(window, cx)
-            })
             .child(
                 tbtn(
                     format!("bb-folders-{}", pane_id.0),

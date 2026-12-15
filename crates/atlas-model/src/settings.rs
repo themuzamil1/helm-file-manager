@@ -27,6 +27,10 @@ pub enum CharacterKeyAction {
     TriggerHotkey,
 }
 
+fn default_media_volume() -> f32 {
+    1.0
+}
+
 fn default_true_hints() -> bool {
     true
 }
@@ -136,6 +140,13 @@ pub struct Settings {
     pub hover_cards: HoverCards,
     /// Helm: the preview panel's Details section stays open across restarts.
     pub preview_details_open: bool,
+    /// Helm: hide system, developer-cache and backup folders from search.
+    #[serde(default = "default_true_hints")]
+    pub search_hide_clutter: bool,
+    /// Helm: preview playback sound, kept between files and restarts.
+    pub media_muted: bool,
+    #[serde(default = "default_media_volume")]
+    pub media_volume: f32,
     /// Helm: small hint boxes on buttons and icons.
     #[serde(default = "default_true_hints")]
     pub button_hints: bool,
@@ -336,6 +347,9 @@ impl Default for Settings {
             filter_sticky: false,
             hover_cards: HoverCards::FilesOnly,
             preview_details_open: false,
+            search_hide_clutter: true,
+            media_muted: false,
+            media_volume: 1.0,
             button_hints: true,
             thumbnail_cache_mb: default_thumbnail_cache_mb(),
             show_hidden: false,

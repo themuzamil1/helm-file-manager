@@ -473,6 +473,7 @@ impl App {
             kind.state(self).selected_idx = selected_idx;
         }
         self.preview_selected_theme(kind, &key_rows, selected_idx);
+        self.preview_selected_goto(kind, &key_rows, selected_idx);
         let zoom = f32::from(window.rem_size()) / crate::ui::BASE_PX;
         self.palette_scroll
             .set_line_scroll_height(px(PANEL_ITEM_HEIGHT * zoom));
@@ -583,6 +584,7 @@ impl App {
                     .child(crate::ui::text_input::flat(input).cleanable(true)),
             )
             .children(spec.search_buttons);
+        let toolbar = spec.toolbar;
 
         // ── results ─────────────────────────────────────────────────────────
         // Keyboard nav requested a scroll: keep the selected row in view.
@@ -801,6 +803,7 @@ impl App {
                 }
             }))
             .child(search_row)
+            .children(toolbar)
             .when_some(conflict, |panel, message| {
                 panel.child(
                     div()
@@ -1155,6 +1158,8 @@ impl App {
                 .map(|path| path.to_string_lossy().into_owned()),
             _ => None,
         };
+        // Helm: no path hint box on rows; the path is already shown inline.
+        let _ = path_tooltip;
         let row_close = kind.close_action();
         let row_view = view;
         let show_desc = !props.item.inline_description
@@ -1165,12 +1170,26 @@ impl App {
         } else {
             PANEL_ITEM_HEIGHT
         };
+        let hover_view = row_view.clone();
+        let hover_i = props.i;
         div()
             .id(SharedString::from(format!(
                 "{}-row-{}",
                 props.spec.id, props.i
             )))
             .group(group_name)
+            // Helm: pointing at a result highlights it (and previews it).
+            .on_hover(move |hovered, _window, cx| {
+                if *hovered {
+                    hover_view.update(cx, |this, cx| {
+                        let state = kind.state(this);
+                        if state.selected_idx != hover_i {
+                            state.selected_idx = hover_i;
+                            cx.notify();
+                        }
+                    });
+                }
+            })
             .w_full()
             .h(crate::ui::rem_px(row_height))
             .flex_shrink_0()
@@ -1182,9 +1201,6 @@ impl App {
             .border_1()
             .border_color(gpui::transparent_black())
             .cursor_pointer()
-            .when_some(path_tooltip, |row, path| {
-                row.tooltip(move |window, cx| Tooltip::new(path.clone()).build(window, cx))
-            })
             .when(props.selected, |s| {
                 s.bg(props.colors.accent.opacity(0.16))
                     .border_color(props.colors.accent.opacity(0.55))
@@ -1484,6 +1500,28 @@ impl App {
                 let state = kind.state(self);
                 state.expanded = !state.expanded;
             }
+        }
+    }
+
+    /// Helm: the preview panel follows the highlighted search result.
+    fn preview_selected_goto(&mut self, kind: PaletteKind, rows: &[KeyRow], selected_idx: usize) {
+        if kind != PaletteKind::Goto {
+            return;
+        }
+        let path = match rows.get(selected_idx) {
+            Some(KeyRow::Item {
+                action: Action::Navigate { path, .. },
+                ..
+            }) => Some(path.clone()),
+            Some(KeyRow::Item {
+                action: Action::Open(paths),
+                ..
+            }) => paths.first().cloned(),
+            _ => None,
+        };
+        if path.is_some() && path != self.state.preview_override {
+            self.state.preview_override = path;
+            self.sync_active_preview_gpui();
         }
     }
 

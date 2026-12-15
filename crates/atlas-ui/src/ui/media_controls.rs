@@ -14,7 +14,11 @@ impl App {
     /// Start playing `path`, replacing any other playback.
     pub(crate) fn start_media(&mut self, path: PathBuf, cx: &mut Context<Self>) {
         self.stop_media(cx);
-        self.media = Some(crate::media_player::MediaPlayer::start(&path));
+        self.media = Some(crate::media_player::MediaPlayer::start(
+            &path,
+            self.state.settings.media_muted,
+            f64::from(self.state.settings.media_volume),
+        ));
         cx.spawn(async move |this, cx| loop {
             cx.background_executor()
                 .timer(Duration::from_millis(16))
@@ -117,6 +121,7 @@ impl App {
                         MouseButton::Left,
                         cx.listener(move |this, _, _, cx| {
                             cx.stop_propagation();
+                            this.media_press.set(None);
                             this.start_media(path.clone(), cx);
                         }),
                     ),
@@ -146,7 +151,11 @@ impl App {
         } else {
             0.0
         };
+        let is_muted = self.state.settings.media_muted;
+        let volume = self.state.settings.media_volume;
         let error = status.and_then(|s| s.error);
+        let volume_bounds = self.media_volume_bounds.clone();
+        let volume_click = self.media_volume_bounds.clone();
         let bar_bounds = self.media_bar_bounds.clone();
         let click_bounds = self.media_bar_bounds.clone();
         let toggle_path = path.clone();
@@ -183,6 +192,7 @@ impl App {
                         MouseButton::Left,
                         cx.listener(move |this, _, _, cx| {
                             cx.stop_propagation();
+                            this.media_press.set(None);
                             match this.media_for(&toggle_path) {
                                 Some(player) => player.toggle(),
                                 None => this.start_media(toggle_path.clone(), cx),
@@ -232,6 +242,7 @@ impl App {
                         MouseButton::Left,
                         cx.listener(move |this, ev: &MouseDownEvent, _, cx| {
                             cx.stop_propagation();
+                            this.media_press.set(None);
                             let Some(bounds) = click_bounds.get() else {
                                 return;
                             };
@@ -244,6 +255,104 @@ impl App {
                         }),
                     ),
             )
+            .child(
+                div()
+                    .id("media-mute")
+                    .size(px(24.))
+                    .flex_shrink_0()
+                    .rounded(px(999.))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .cursor_pointer()
+                    .hover(move |s| s.bg(fg.opacity(0.12)))
+                    .child(icon(
+                        if is_muted || volume <= 0.001 {
+                            AtlasIcon::SpeakerX
+                        } else {
+                            AtlasIcon::SpeakerHigh
+                        },
+                        14.0,
+                        fg,
+                    ))
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |this, _, _, cx| {
+                            cx.stop_propagation();
+                            this.media_press.set(None);
+                            let muted = !this.state.settings.media_muted;
+                            this.state.settings.media_muted = muted;
+                            atlas_core::util::config::save_settings(&this.state.settings);
+                            if let Some(player) = this.media.as_ref() {
+                                player.set_muted(muted);
+                            }
+                            cx.notify();
+                        }),
+                    ),
+            )
+            .child(
+                div()
+                    .id("media-volume")
+                    .w(px(56.))
+                    .flex_shrink_0()
+                    .h(px(14.))
+                    .flex()
+                    .items_center()
+                    .cursor_pointer()
+                    .on_prepaint_child(move |bounds, _, _| volume_bounds.set(Some(bounds)))
+                    .child(
+                        div()
+                            .w_full()
+                            .h(px(4.))
+                            .rounded(px(2.))
+                            .bg(fg.opacity(0.18))
+                            .child(
+                                div()
+                                    .h_full()
+                                    .rounded(px(2.))
+                                    .bg(if is_muted {
+                                        muted_color(fg)
+                                    } else {
+                                        fg.opacity(0.75)
+                                    })
+                                    .w(gpui::relative(volume.clamp(0.0, 1.0))),
+                            ),
+                    )
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |this, ev: &MouseDownEvent, _, cx| {
+                            cx.stop_propagation();
+                            this.media_press.set(None);
+                            let Some(bounds) = volume_click.get() else {
+                                return;
+                            };
+                            let width = f32::from(bounds.size.width).max(1.0);
+                            let x = f32::from(ev.position.x - bounds.origin.x);
+                            let volume = (x / width).clamp(0.0, 1.0);
+                            this.state.settings.media_volume = volume;
+                            this.state.settings.media_muted = false;
+                            atlas_core::util::config::save_settings(&this.state.settings);
+                            if let Some(player) = this.media.as_ref() {
+                                player.set_muted(false);
+                                player.set_volume(f64::from(volume));
+                            }
+                            cx.notify();
+                        }),
+                    ),
+            )
             .into_any_element()
     }
+
+    /// Helm: a click anywhere on a video plays or pauses it.
+    pub(crate) fn toggle_media_at(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+        match self.media_for(&path) {
+            Some(player) => player.toggle(),
+            None => self.start_media(path, cx),
+        }
+        cx.notify();
+    }
+}
+
+fn muted_color(fg: Hsla) -> Hsla {
+    fg.opacity(0.3)
 }

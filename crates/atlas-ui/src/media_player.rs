@@ -55,6 +55,8 @@ pub(crate) struct Status {
     pub paused: bool,
     pub ended: bool,
     pub has_video: bool,
+    pub muted: bool,
+    pub volume: f64,
     pub error: Option<String>,
 }
 
@@ -62,6 +64,8 @@ enum Command {
     Play,
     Pause,
     Seek(f64),
+    Mute(bool),
+    Volume(f64),
 }
 
 /// A running playback. Dropping it stops the engine and ends the worker.
@@ -74,8 +78,11 @@ pub(crate) struct MediaPlayer {
 }
 
 impl MediaPlayer {
-    pub(crate) fn start(path: &Path) -> Self {
+    pub(crate) fn start(path: &Path, muted: bool, volume: f64) -> Self {
         let (commands, command_rx) = mpsc::channel();
+        // Queued before the engine exists; the worker applies them first.
+        let _ = commands.send(Command::Mute(muted));
+        let _ = commands.send(Command::Volume(volume));
         let (frame_tx, frames) = mpsc::sync_channel(2);
         let status = Arc::new(Mutex::new(Status::default()));
         let stop = Arc::new(AtomicBool::new(false));
@@ -134,6 +141,14 @@ impl MediaPlayer {
 
     pub(crate) fn seek(&self, seconds: f64) {
         let _ = self.commands.send(Command::Seek(seconds.max(0.0)));
+    }
+
+    pub(crate) fn set_muted(&self, muted: bool) {
+        let _ = self.commands.send(Command::Mute(muted));
+    }
+
+    pub(crate) fn set_volume(&self, volume: f64) {
+        let _ = self.commands.send(Command::Volume(volume.clamp(0.0, 1.0)));
     }
 }
 
@@ -281,6 +296,12 @@ fn run(
                     ended.store(false, Ordering::Relaxed);
                     let _ = engine.SetCurrentTime(seconds);
                 },
+                Ok(Command::Mute(muted)) => unsafe {
+                    let _ = engine.SetMuted(muted);
+                },
+                Ok(Command::Volume(volume)) => unsafe {
+                    let _ = engine.SetVolume(volume);
+                },
                 Err(TryRecvError::Empty) => break,
                 Err(TryRecvError::Disconnected) => return finish(&engine),
             }
@@ -349,6 +370,8 @@ fn run(
                 let duration = engine.GetDuration();
                 s.duration = if duration.is_finite() { duration } else { 0.0 };
                 s.paused = engine.IsPaused().as_bool();
+                s.muted = engine.GetMuted().as_bool();
+                s.volume = engine.GetVolume();
             }
             s.ended = ended.load(Ordering::Relaxed);
             s.has_video = has_video;
